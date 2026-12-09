@@ -12,16 +12,18 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UptimeBars } from "@/components/UptimeBars";
 import { LatencyChart } from "@/components/LatencyChart";
-import { MOCK_MONITORS, type Monitor, type MonitorStatus } from "@/lib/mock-data";
+import type { Monitor, MonitorStatus } from "@/lib/mock-data";
 
 export default function DashboardPage() {
-  const [monitors, setMonitors] = useState<Monitor[]>(MOCK_MONITORS);
+  const [monitors, setMonitors] = useState<Monitor[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | MonitorStatus>("all");
   const [timeRange, setTimeRange] = useState<"1H" | "24H" | "7D" | "30D">("1H");
   const [query, setQuery] = useState("");
@@ -39,11 +41,11 @@ export default function DashboardPage() {
     fetch("/api/monitors")
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data.monitors) && data.monitors.length > 0) {
+        if (Array.isArray(data.monitors)) {
           setMonitors(data.monitors);
         }
       })
-      .catch(() => {});
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = monitors.filter((m) => {
@@ -95,6 +97,11 @@ export default function DashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: nextStatus }),
     }).catch(() => {});
+  }
+
+  async function handleDeleteMonitor(id: string) {
+    setMonitors((prev) => prev.filter((m) => m.id !== id));
+    await fetch(`/api/monitors/${id}`, { method: "DELETE" }).catch(() => {});
   }
 
   async function handleAddMonitor(e: FormEvent) {
@@ -222,20 +229,22 @@ export default function DashboardPage() {
         </section>
 
         {/* ZONE 3: Time-Series Latency Chart */}
-        <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-medium text-zinc-200">
-              Core API Gateway — Response Latency ({timeRange})
-            </h2>
-            <Link
-              href={`/monitors/${monitors[0].id}`}
-              className="text-xs text-zinc-400 hover:text-white"
-            >
-              Open telemetry →
-            </Link>
-          </div>
-          <LatencyChart data={monitors[0].latencyHistory} height={165} accent="#e4e4e7" />
-        </section>
+        {monitors.length > 0 && monitors[0].latencyHistory?.length > 0 && (
+          <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-medium text-zinc-200">
+                {monitors[0].name} — Response Latency ({timeRange})
+              </h2>
+              <Link
+                href={`/monitors/${monitors[0].id}`}
+                className="text-xs text-zinc-400 hover:text-white"
+              >
+                Open telemetry →
+              </Link>
+            </div>
+            <LatencyChart data={monitors[0].latencyHistory} height={165} accent="#e4e4e7" />
+          </section>
+        )}
 
         {/* ZONE 4: Filter + High-Density Endpoint Table */}
         <section className="space-y-3">
@@ -367,6 +376,15 @@ export default function DashboardPage() {
                         >
                           Inspect
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMonitor(monitor.id)}
+                          title="Delete monitor"
+                          aria-label={`Delete ${monitor.name}`}
+                          className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:border-red-500/40 hover:text-red-400 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -374,11 +392,22 @@ export default function DashboardPage() {
               </tbody>
             </table>
 
-            {filtered.length === 0 && (
-              <div className="p-8 text-center text-xs text-zinc-500">
-                No monitors match your current filter.
+            {loading ? (
+              <div className="p-8 text-center font-mono text-xs text-zinc-500">
+                Loading monitors from Neon PostgreSQL...
               </div>
-            )}
+            ) : filtered.length === 0 ? (
+              <div className="p-8 text-center space-y-2">
+                <p className="text-sm font-medium text-zinc-200">
+                  {monitors.length === 0 ? "No monitors added yet" : "No monitors match your filter"}
+                </p>
+                <p className="text-xs text-zinc-500">
+                  {monitors.length === 0
+                    ? "Click 'New Monitor' to start tracking your websites or APIs."
+                    : "Try clearing the search query or switching status filter."}
+                </p>
+              </div>
+            ) : null}
           </div>
         </section>
       </div>

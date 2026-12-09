@@ -14,7 +14,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { MOCK_CHANNELS, MOCK_DELIVERY_LOGS, type NotificationChannel } from "@/lib/mock-data";
+import { MOCK_CHANNELS, type DeliveryLog, type NotificationChannel } from "@/lib/mock-data";
 
 const SETUP_GUIDES = [
   {
@@ -53,6 +53,7 @@ const SETUP_GUIDES = [
 
 export default function NotificationsPage() {
   const [channels, setChannels] = useState<NotificationChannel[]>(MOCK_CHANNELS);
+  const [deliveryLogs, setDeliveryLogs] = useState<DeliveryLog[]>([]);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testFeedback, setTestFeedback] = useState<Record<string, string>>({});
   const [liveStatus, setLiveStatus] = useState<{
@@ -107,6 +108,19 @@ export default function NotificationsPage() {
           [id]: data.result?.error || "Failed",
         }));
       }
+      setDeliveryLogs((prev) => [
+        {
+          id: `del-${Date.now()}`,
+          timestamp: new Date().toLocaleTimeString("en-GB"),
+          provider: ch.provider,
+          incidentId: "manual-test",
+          monitorName: "Manual Test Dispatch",
+          status: data.result?.ok ? "delivered" : "failed",
+          attempts: 1,
+          latencyMs: data.result?.latencyMs ?? 0,
+        },
+        ...prev,
+      ]);
     } finally {
       setTestingId(null);
     }
@@ -330,26 +344,35 @@ export default function NotificationsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/70">
-                {MOCK_DELIVERY_LOGS.map((log) => (
-                  <tr key={log.id} className="hover:bg-zinc-900/40">
-                    <td className="py-3 pr-4 font-mono text-zinc-400">{log.timestamp}</td>
-                    <td className="py-3 pr-4 font-medium text-zinc-200">{log.provider}</td>
-                    <td className="py-3 pr-4 text-zinc-300">{log.monitorName}</td>
-                    <td className="py-3 pr-4 font-mono text-zinc-300">{log.attempts}</td>
-                    <td className="py-3 pr-4 font-mono text-zinc-400">{log.latencyMs} ms</td>
-                    <td className="py-3">
-                      <span
-                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${
-                          log.status === "delivered"
-                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                            : "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                        }`}
-                      >
-                        {log.status}
-                      </span>
+                {deliveryLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-6 text-center text-zinc-500">
+                      No alert deliveries recorded yet. Click &ldquo;Send Test&rdquo; above to
+                      verify a channel.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  deliveryLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-zinc-900/40">
+                      <td className="py-3 pr-4 font-mono text-zinc-400">{log.timestamp}</td>
+                      <td className="py-3 pr-4 font-medium text-zinc-200">{log.provider}</td>
+                      <td className="py-3 pr-4 text-zinc-300">{log.monitorName}</td>
+                      <td className="py-3 pr-4 font-mono text-zinc-300">{log.attempts}</td>
+                      <td className="py-3 pr-4 font-mono text-zinc-400">{log.latencyMs} ms</td>
+                      <td className="py-3">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${
+                            log.status === "delivered"
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                              : "border-red-500/40 bg-red-500/10 text-red-300"
+                          }`}
+                        >
+                          {log.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

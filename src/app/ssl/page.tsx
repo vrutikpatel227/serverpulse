@@ -1,16 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { MOCK_SSL_RECORDS } from "@/lib/mock-data";
+import type { Monitor, SslRecord } from "@/lib/mock-data";
 
 const DEFAULT_THRESHOLDS = [30, 15, 7, 1];
 
 export default function SslMonitoringPage() {
   const [selectedThresholds, setSelectedThresholds] = useState<number[]>(DEFAULT_THRESHOLDS);
+  const [records, setRecords] = useState<SslRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/monitors")
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data.monitors)) {
+          const sslList: SslRecord[] = (data.monitors as Monitor[])
+            .filter((m) => m.protocol === "HTTPS" && m.sslDaysRemaining !== null)
+            .map((m) => {
+              let domain = m.url;
+              try {
+                domain = new URL(m.url).hostname;
+              } catch {}
+              const days = m.sslDaysRemaining ?? 90;
+              return {
+                id: `ssl-${m.id}`,
+                monitorId: m.id,
+                domain,
+                issuer: m.sslIssuer || "Pending TLS Probe",
+                validFrom: "Active",
+                validTo: m.sslExpiresAt || "Pending",
+                daysRemaining: days,
+                autoAlertThresholds: DEFAULT_THRESHOLDS,
+                status: days <= 7 ? "critical" : days <= 30 ? "warning" : "healthy",
+                tlsVersion: "TLS 1.3",
+              };
+            });
+          setRecords(sslList);
+        }
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   function toggleThreshold(day: number) {
     setSelectedThresholds((prev) =>
@@ -60,7 +94,7 @@ export default function SslMonitoringPage() {
 
         {/* SSL Certificates Grid */}
         <section aria-label="SSL Certificates" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {MOCK_SSL_RECORDS.map((cert, idx) => (
+          {records.map((cert, idx) => (
             <motion.div
               key={cert.id}
               initial={{ opacity: 0, y: 8 }}
@@ -122,6 +156,12 @@ export default function SslMonitoringPage() {
               </div>
             </motion.div>
           ))}
+          {!loading && records.length === 0 && (
+            <div className="col-span-full rounded-xl border border-dashed border-zinc-800 bg-[#111114] p-8 text-center text-xs text-zinc-500">
+              No HTTPS monitors added yet. Add an HTTPS monitor in the console to inspect its TLS
+              certificate.
+            </div>
+          )}
         </section>
       </div>
     </AppShell>

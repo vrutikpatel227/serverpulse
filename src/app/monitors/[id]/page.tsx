@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -12,29 +12,85 @@ import {
   RefreshCw,
   ShieldCheck,
   Terminal,
+  Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { LatencyChart } from "@/components/LatencyChart";
 import { UptimeBars } from "@/components/UptimeBars";
-import { MOCK_INCIDENTS, MOCK_MONITORS, type MonitorStatus } from "@/lib/mock-data";
+import type { Monitor, MonitorStatus } from "@/lib/mock-data";
 
 function MonitorDetailsContent() {
   const params = useParams<{ id: string }>();
-  const monitor = MOCK_MONITORS.find((m) => m.id === params.id) ?? MOCK_MONITORS[0];
-
-  const [status, setStatus] = useState<MonitorStatus>(monitor.status);
+  const router = useRouter();
+  const [monitor, setMonitor] = useState<Monitor | null>(null);
+  const [status, setStatus] = useState<MonitorStatus>("up");
   const [probing, setProbing] = useState(false);
 
-  const relatedIncidents = MOCK_INCIDENTS.filter((inc) => inc.monitorId === monitor.id);
+  useEffect(() => {
+    fetch("/api/monitors")
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data.monitors)) {
+          const found = data.monitors.find((m: Monitor) => m.id === params.id);
+          if (found) {
+            setMonitor(found);
+            setStatus(found.status);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [params.id]);
 
-  function handleProbeNow() {
+  async function handleProbeNow() {
+    if (!monitor) return;
     setProbing(true);
-    setTimeout(() => setProbing(false), 600);
+    try {
+      await fetch("/api/probe/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ monitorId: monitor.id }),
+      });
+      const res = await fetch("/api/monitors");
+      const data = await res.json();
+      const found = data.monitors?.find((m: Monitor) => m.id === monitor.id);
+      if (found) {
+        setMonitor(found);
+        setStatus(found.status);
+      }
+    } finally {
+      setProbing(false);
+    }
   }
 
-  function togglePause() {
-    setStatus((prev) => (prev === "paused" ? monitor.status === "paused" ? "up" : monitor.status : "paused"));
+  async function togglePause() {
+    if (!monitor) return;
+    const next = status === "paused" ? "up" : "paused";
+    setStatus(next);
+    await fetch(`/api/monitors/${monitor.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: next }),
+    }).catch(() => {});
+  }
+
+  async function handleDelete() {
+    if (!monitor) return;
+    await fetch(`/api/monitors/${monitor.id}`, { method: "DELETE" }).catch(() => {});
+    router.push("/dashboard");
+  }
+
+  if (!monitor) {
+    return (
+      <AppShell title="Monitor Telemetry" subtitle="Loading endpoint details...">
+        <div className="rounded-xl border border-zinc-800 bg-[#111114] p-8 text-center text-xs text-zinc-400">
+          Loading monitor from Neon PostgreSQL...{" "}
+          <Link href="/dashboard" className="text-zinc-100 underline">
+            Back to Monitors
+          </Link>
+        </div>
+      </AppShell>
+    );
   }
 
   return (
@@ -67,6 +123,14 @@ function MonitorDetailsContent() {
           >
             <RefreshCw className={`h-3.5 w-3.5 ${probing ? "animate-spin" : ""}`} />
             {probing ? "Probing..." : "Run Probe"}
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300 hover:bg-red-500/20 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
           </button>
         </div>
       }
@@ -206,25 +270,13 @@ function MonitorDetailsContent() {
         {/* Related Incidents */}
         <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5 space-y-3">
           <h2 className="text-sm font-semibold text-zinc-100">Recent Monitor Incidents</h2>
-          {relatedIncidents.length > 0 ? (
-            <div className="space-y-2.5">
-              {relatedIncidents.map((inc) => (
-                <div
-                  key={inc.id}
-                  className="rounded-lg border border-zinc-800 bg-[#09090b] p-3.5 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-zinc-200">{inc.cause}</span>
-                    <span className="font-mono text-zinc-400">
-                      {inc.startedAt} · {inc.duration}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-zinc-400">No incidents recorded in the last 30 days.</p>
-          )}
+          <p className="text-xs text-zinc-400">
+            Visit the{" "}
+            <Link href="/incidents" className="text-zinc-200 underline">
+              Incidents
+            </Link>{" "}
+            page for full downtime and recovery logs.
+          </p>
         </section>
       </div>
     </AppShell>

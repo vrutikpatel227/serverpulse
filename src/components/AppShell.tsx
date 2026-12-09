@@ -44,6 +44,20 @@ export function AppShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<{
+    fullName: string;
+    email: string;
+    role: string;
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.user) setCurrentUser(data.user);
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -138,9 +152,11 @@ export function AppShell({
           </button>
         </div>
         <div className="rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 py-2">
-          <p className="text-xs font-medium text-zinc-200">Admin Session</p>
-          <p className="font-mono text-[11px] text-zinc-500 truncate">
-            Neon Auth · Active
+          <p className="text-xs font-medium text-zinc-200 truncate">
+            {currentUser?.fullName || "Administrator"}
+          </p>
+          <p className="font-mono text-[11px] text-zinc-400 truncate">
+            {currentUser?.email || "Signed in"}
           </p>
         </div>
       </div>

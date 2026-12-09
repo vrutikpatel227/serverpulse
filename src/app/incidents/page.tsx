@@ -1,15 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Clock, Wrench } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { MOCK_INCIDENTS, type Incident } from "@/lib/mock-data";
+import type { Incident } from "@/lib/mock-data";
 
 export default function IncidentsPage() {
-  const [incidents, setIncidents] = useState<Incident[]>(MOCK_INCIDENTS);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "ongoing" | "resolved">("all");
+
+  useEffect(() => {
+    fetch("/api/incidents")
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data.incidents)) {
+          setIncidents(data.incidents);
+        }
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const filtered = incidents.filter((inc) => filter === "all" || inc.status === filter);
 
@@ -128,6 +140,11 @@ export default function IncidentsPage() {
               </div>
             </motion.article>
           ))}
+          {!loading && filtered.length === 0 && (
+            <div className="rounded-xl border border-dashed border-zinc-800 bg-[#111114] p-8 text-center text-xs text-zinc-500">
+              No incidents recorded. All monitored endpoints are healthy.
+            </div>
+          )}
         </div>
       </div>
     </AppShell>

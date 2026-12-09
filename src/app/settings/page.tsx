@@ -1,15 +1,36 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Check, Copy, Lock, Shield, Terminal, UserPlus, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { MOCK_USERS, type AdminUser } from "@/lib/mock-data";
+import type { AdminUser } from "@/lib/mock-data";
 
 const CLOUDFLARE_CMD = `cloudflared tunnel --url http://localhost:3000`;
 const NGROK_CMD = `ngrok http 3000`;
 
 export default function SettingsPage() {
-  const [users, setUsers] = useState<AdminUser[]>(MOCK_USERS);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.user) {
+          setUsers([
+            {
+              id: data.user.id,
+              name: data.user.fullName || "Administrator",
+              email: data.user.email,
+              role: data.user.role === "super_admin" ? "Super Admin" : "Admin",
+              status: "active",
+              lastLogin: "Current session",
+              authMethod: "Email & Password",
+            },
+          ]);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"Admin" | "Viewer">("Admin");
   const [tunnelTab, setTunnelTab] = useState<"cloudflare" | "ngrok">("cloudflare");
