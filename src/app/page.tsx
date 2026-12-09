@@ -208,33 +208,33 @@ export default function LandingPage() {
             }}
           />
 
-          <div className="relative mx-auto max-w-6xl px-4 pt-16 pb-20 sm:px-6 lg:pt-24 lg:pb-24">
+          <div className="relative mx-auto max-w-6xl px-4 pt-8 pb-12 sm:px-6 lg:pt-10 lg:pb-14">
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4 }}
               className="mx-auto max-w-3xl text-center"
             >
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 font-mono text-[11px] text-zinc-300">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 font-mono text-[11px] text-zinc-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Open-Source Uptime &amp; Latency Telemetry · $0 Baseline
               </div>
 
-              <h1 className="text-4xl font-semibold tracking-tight text-zinc-50 sm:text-6xl leading-[1.06]">
+              <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-5xl leading-[1.08]">
                 Precision uptime monitoring for engineering teams.
               </h1>
 
-              <p className="mt-5 text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+              <p className="mt-3 text-xs sm:text-sm text-zinc-400 max-w-2xl mx-auto leading-relaxed">
                 Asynchronous HTTP/HTTPS probing, response keyword assertions, SSL expiration
                 alerts, and resilient Resend, Telegram, and Discord notifications—backed by
-                Supabase PostgreSQL and Row Level Security.
+                Neon Serverless PostgreSQL and JWT Auth.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => setLoginOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-5 py-2.5 text-xs sm:text-sm font-semibold text-zinc-950 hover:bg-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-5 py-2 text-xs sm:text-sm font-semibold text-zinc-950 hover:bg-white transition-colors cursor-pointer"
                 >
                   <Lock className="h-4 w-4" />
                   Admin Sign In
@@ -242,7 +242,7 @@ export default function LandingPage() {
                 </button>
                 <Link
                   href="/status"
-                  className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-5 py-2.5 text-xs sm:text-sm font-medium text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900 transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-5 py-2 text-xs sm:text-sm font-medium text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900 transition-colors"
                 >
                   <Globe className="h-4 w-4 text-zinc-400" />
                   Public Status Page
@@ -255,7 +255,7 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 22 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.12 }}
-              className="mt-14 overflow-hidden rounded-xl border border-zinc-800 bg-[#111114] shadow-2xl shadow-black/60"
+              className="mt-7 overflow-hidden rounded-xl border border-zinc-800 bg-[#111114] shadow-2xl shadow-black/60"
             >
               {/* Console Top Bar with Red / Yellow / Green Window Dots */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3 bg-[#09090b]">
@@ -333,8 +333,8 @@ export default function LandingPage() {
 
               {/* Chart + Compact Endpoint Preview */}
               <div className="grid grid-cols-1 divide-y lg:divide-y-0 lg:divide-x divide-zinc-800 lg:grid-cols-3">
-                <div className="p-5 lg:col-span-2">
-                  <LatencyChart data={simData} height={175} accent={simAccent} />
+                <div className="p-4 lg:col-span-2">
+                  <LatencyChart data={simData} height={135} accent={simAccent} />
                 </div>
 
                 <div className="p-5 flex flex-col justify-between bg-[#09090b]/40">
