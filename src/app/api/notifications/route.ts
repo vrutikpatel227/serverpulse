@@ -150,15 +150,32 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
-    const provider = String(body.provider || "") as "Resend" | "Telegram" | "Discord";
-    if (!["Resend", "Telegram", "Discord"].includes(provider)) {
-      return NextResponse.json({ error: "Invalid provider" }, { status: 400 });
-    }
-
     const sql = getDb();
     const user = await getSessionUser();
     if (!sql || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // Delete a single log or clear all logs for this user
+    if (body.type === "logs") {
+      if (body.logId) {
+        await sql`
+          DELETE FROM notification_queue
+          WHERE id = ${String(body.logId)}
+            AND (payload->>'userId' = ${user.id} OR payload->>'userId' IS NULL)
+        `;
+      } else {
+        await sql`
+          DELETE FROM notification_queue
+          WHERE payload->>'userId' = ${user.id} OR payload->>'userId' IS NULL
+        `;
+      }
+      return NextResponse.json({ ok: true, cleared: "logs" });
+    }
+
+    const provider = String(body.provider || "") as "Resend" | "Telegram" | "Discord";
+    if (!["Resend", "Telegram", "Discord"].includes(provider)) {
+      return NextResponse.json({ error: "Invalid provider" }, { status: 400 });
     }
 
     await sql`
@@ -168,6 +185,6 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ ok: true, deleted: provider });
   } catch {
-    return NextResponse.json({ error: "Failed to delete channel." }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete." }, { status: 500 });
   }
 }

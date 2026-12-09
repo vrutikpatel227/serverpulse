@@ -168,6 +168,19 @@ export default function NotificationsPage() {
     }
   }
 
+  async function handleDeleteLog(logId?: string) {
+    if (logId) {
+      setDeliveryLogs((prev) => prev.filter((l) => l.id !== logId));
+    } else {
+      setDeliveryLogs([]);
+    }
+    await fetch("/api/notifications", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "logs", logId }),
+    }).catch(() => {});
+  }
+
   useEffect(() => {
     loadChannels();
   }, []);
@@ -664,7 +677,7 @@ export default function NotificationsPage() {
 
         {/* Delivery Audit Log */}
         <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-zinc-100">
                 Notification Delivery Logs
@@ -673,7 +686,18 @@ export default function NotificationsPage() {
                 Real-time test and incident alert dispatch results.
               </p>
             </div>
-            <CheckCircle2 className="h-4 w-4 text-zinc-500" />
+            {deliveryLogs.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => handleDeleteLog()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear All Logs
+              </button>
+            ) : (
+              <CheckCircle2 className="h-4 w-4 text-zinc-500" />
+            )}
           </div>
 
           <div className="overflow-x-auto">
@@ -685,13 +709,14 @@ export default function NotificationsPage() {
                   <th className="py-2.5 pr-4">EVENT</th>
                   <th className="py-2.5 pr-4">ATTEMPTS</th>
                   <th className="py-2.5 pr-4">LATENCY</th>
-                  <th className="py-2.5">STATUS</th>
+                  <th className="py-2.5 pr-4">STATUS</th>
+                  <th className="py-2.5 text-right">ACTION</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/70">
                 {deliveryLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-zinc-500">
+                    <td colSpan={7} className="py-6 text-center text-zinc-500">
                       No alert deliveries recorded yet. Save a channel and click &ldquo;Send
                       Test&rdquo; above.
                     </td>
@@ -704,7 +729,7 @@ export default function NotificationsPage() {
                       <td className="py-3 pr-4 text-zinc-300">{log.monitorName}</td>
                       <td className="py-3 pr-4 font-mono text-zinc-300">{log.attempts}</td>
                       <td className="py-3 pr-4 font-mono text-zinc-400">{log.latencyMs} ms</td>
-                      <td className="py-3">
+                      <td className="py-3 pr-4">
                         <span
                           className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${
                             log.status === "delivered"
@@ -714,6 +739,17 @@ export default function NotificationsPage() {
                         >
                           {log.status}
                         </span>
+                      </td>
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLog(log.id)}
+                          title="Delete log"
+                          aria-label="Delete log"
+                          className="rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:border-red-500/40 hover:text-red-400 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
                       </td>
                     </tr>
                   ))
