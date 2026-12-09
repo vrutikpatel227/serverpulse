@@ -20,7 +20,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Monitors", icon: Activity },
-  { href: "/incidents", label: "Incidents", icon: AlertTriangle, badge: "2" },
+  { href: "/incidents", label: "Incidents", icon: AlertTriangle },
   { href: "/ssl", label: "SSL Certificates", icon: ShieldCheck },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/settings", label: "Settings & Tunnels", icon: Settings },
@@ -46,12 +46,25 @@ export function AppShell({
     email: string;
     role: string;
   } | null>(null);
+  const [ongoingIncidents, setOngoingIncidents] = useState(0);
 
   useEffect(() => {
     fetch("/api/auth/me")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.user) setCurrentUser(data.user);
+      })
+      .catch(() => {});
+
+    fetch("/api/incidents")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.incidents)) {
+          const count = data.incidents.filter(
+            (i: { status?: string }) => i.status === "ongoing"
+          ).length;
+          setOngoingIncidents(count);
+        }
       })
       .catch(() => {});
   }, []);
@@ -112,9 +125,9 @@ export function AppShell({
                   <Icon className={`h-4 w-4 ${active ? "text-zinc-100" : "text-zinc-500"}`} />
                   {item.label}
                 </span>
-                {item.badge && (
+                {item.href === "/incidents" && ongoingIncidents > 0 && (
                   <span className="relative z-10 rounded bg-red-500/15 px-1.5 py-0.5 font-mono text-[10px] text-red-400 border border-red-500/25">
-                    {item.badge}
+                    {ongoingIncidents}
                   </span>
                 )}
               </Link>
