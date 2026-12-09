@@ -77,28 +77,50 @@ export async function POST(request: Request) {
             INSERT INTO incidents (monitor_id, severity, status, cause, http_code)
             VALUES (${m.id}, 'critical', 'ongoing', ${probe.errorMessage || "Endpoint unreachable"}, ${probe.statusCode})
           `;
-          await dispatchAllAlerts({
-            monitorName: String(m.name),
-            monitorUrl: String(m.url),
-            severity: "critical",
-            message: probe.errorMessage || "Endpoint unreachable",
-            httpCode: probe.statusCode,
-            rttMs: probe.rttMs,
-          });
+          await dispatchAllAlerts(
+            {
+              monitorName: String(m.name),
+              monitorUrl: String(m.url),
+              severity: "critical",
+              message: probe.errorMessage || "Endpoint unreachable",
+              httpCode: probe.statusCode,
+              rttMs: probe.rttMs,
+            },
+            m.user_id ? String(m.user_id) : null
+          );
         } else if (probe.status === "up" && prevStatus === "down") {
           await sql`
             UPDATE incidents
             SET status = 'resolved', resolved_at = now()
             WHERE monitor_id = ${m.id} AND status = 'ongoing'
           `;
-          await dispatchAllAlerts({
-            monitorName: String(m.name),
-            monitorUrl: String(m.url),
-            severity: "resolved",
-            message: "Service recovered and passed health checks.",
-            httpCode: probe.statusCode,
-            rttMs: probe.rttMs,
-          });
+          await dispatchAllAlerts(
+            {
+              monitorName: String(m.name),
+              monitorUrl: String(m.url),
+              severity: "resolved",
+              message: "Service recovered and passed health checks.",
+              httpCode: probe.statusCode,
+              rttMs: probe.rttMs,
+            },
+            m.user_id ? String(m.user_id) : null
+          );
+        } else if (probe.status === "degraded" && prevStatus === "up") {
+          await sql`
+            INSERT INTO incidents (monitor_id, severity, status, cause, http_code)
+            VALUES (${m.id}, 'warning', 'ongoing', ${probe.errorMessage || "High response latency"}, ${probe.statusCode})
+          `;
+          await dispatchAllAlerts(
+            {
+              monitorName: String(m.name),
+              monitorUrl: String(m.url),
+              severity: "warning",
+              message: probe.errorMessage || "High response latency detected.",
+              httpCode: probe.statusCode,
+              rttMs: probe.rttMs,
+            },
+            m.user_id ? String(m.user_id) : null
+          );
         }
 
         results.push({ monitorId: m.id, name: m.name, probe });

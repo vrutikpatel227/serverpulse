@@ -1,3 +1,5 @@
+import { getDb } from "@/lib/db";
+
 export type AlertProvider = "Resend" | "Telegram" | "Discord";
 
 export interface AlertPayload {
@@ -26,6 +28,57 @@ export function computeBackoffMs(attempt: number): number {
   return Math.min(maxMs, baseMs * Math.pow(2, Math.max(0, attempt)));
 }
 
+function buildAlertHtml(alert: AlertPayload): string {
+  const isDown = alert.severity === "critical";
+  const isResolved = alert.severity === "resolved";
+  const accent = isDown ? "#ef4444" : isResolved ? "#10b981" : "#f59e0b";
+  const bgTint = isDown
+    ? "rgba(239,68,68,0.12)"
+    : isResolved
+      ? "rgba(16,185,129,0.12)"
+      : "rgba(245,158,11,0.12)";
+  const badgeText = isDown
+    ? "CRITICAL · SERVICE DOWN"
+    : isResolved
+      ? "OPERATIONAL · RECOVERED"
+      : "WARNING · ALERT";
+
+  return `
+  <div style="background:#09090b;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#fafafa;">
+    <div style="max-width:560px;margin:0 auto;background:#111114;border:1px solid #27272a;border-radius:12px;overflow:hidden;">
+      <div style="padding:18px 24px;border-bottom:1px solid #27272a;display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:15px;font-weight:700;color:#fafafa;">ServerPulse</span>
+        <span style="font-size:11px;font-family:monospace;padding:4px 10px;border-radius:999px;background:${bgTint};color:${accent};border:1px solid ${accent};">
+          ${badgeText}
+        </span>
+      </div>
+      <div style="padding:24px;">
+        <div style="border-left:4px solid ${accent};background:${bgTint};padding:14px 16px;border-radius:8px;margin-bottom:20px;">
+          <div style="font-size:16px;font-weight:600;color:#ffffff;margin-bottom:4px;">${alert.monitorName}</div>
+          <div style="font-size:13px;color:#d4d4d8;">${alert.message}</div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;color:#a1a1aa;">
+          <tr>
+            <td style="padding:8px 0;border-bottom:1px solid #27272a;">Endpoint URL</td>
+            <td style="padding:8px 0;border-bottom:1px solid #27272a;text-align:right;font-family:monospace;color:#fafafa;">${alert.monitorUrl}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;border-bottom:1px solid #27272a;">HTTP Status</td>
+            <td style="padding:8px 0;border-bottom:1px solid #27272a;text-align:right;font-family:monospace;color:${accent};">${alert.httpCode ?? "N/A"}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;">Response Time (RTT)</td>
+            <td style="padding:8px 0;text-align:right;font-family:monospace;color:#fafafa;">${alert.rttMs ?? 0} ms</td>
+          </tr>
+        </table>
+      </div>
+      <div style="padding:14px 24px;border-top:1px solid #27272a;font-size:11px;color:#71717a;font-family:monospace;">
+        Automated alert from ServerPulse Infrastructure Monitor
+      </div>
+    </div>
+  </div>`;
+}
+
 export async function sendResendEmail(
   alert: AlertPayload,
   override?: { apiKey?: string; toEmail?: string; fromEmail?: string }
@@ -50,7 +103,8 @@ export async function sendResendEmail(
       body: JSON.stringify({
         from,
         to: [to],
-        subject: `[ServerPulse ${alert.severity.toUpperCase()}] ${alert.monitorName}`,
+        subject: `[ServerPulse ${alert.severity === "resolved" ? "OK" : alert.severity.toUpperCase()}] ${alert.monitorName}`,
+        html: buildAlertHtml(alert),
         text: `${alert.monitorName} (${alert.monitorUrl})\nStatus: ${alert.severity.toUpperCase()}\nDetails: ${alert.message}\nHTTP: ${alert.httpCode ?? "N/A"} | RTT: ${alert.rttMs ?? 0}ms`,
       }),
     });
@@ -167,12 +221,37 @@ export async function sendDiscordAlert(
 }
 
 /**
- * Dispatches an alert independently to all configured providers in parallel.
+ * Dispatches an alert independently to all configured providers in parallel,
+ * loading user-saved credentials from Neon PostgreSQL when userId is provided.
  */
-export async function dispatchAllAlerts(alert: AlertPayload): Promise<DispatchResult[]> {
+export async function dispatchAllAlerts(
+  alert: AlertPayload,
+  userId?: string | null
+): Promise<DispatchResult[]> {
+  let resendCfg: { apiKey?: string; toEmail?: string } = {};
+  let tgCfg: { botToken?: string; chatId?: string } = {};
+  let discordCfg: { webhookUrl?: string } = {};
+
+  const sql = getDb();
+  if (sql && userId) {
+    try {
+      const rows = await sql`
+        SELECT provider, target_label, enabled
+        FROM notification_channels
+        WHERE user_id = ${userId} AND enabled = true
+      `;
+      for (const r of rows) {
+        const parsed = JSON.parse(String(r.target_label));
+        if (r.provider === "Resend") resendCfg = parsed;
+        if (r.provider === "Telegram") tgCfg = parsed;
+        if (r.provider === "Discord") discordCfg = parsed;
+      }
+    } catch {}
+  }
+
   return Promise.all([
-    sendResendEmail(alert),
-    sendTelegramAlert(alert),
-    sendDiscordAlert(alert),
+    sendResendEmail(alert, resendCfg),
+    sendTelegramAlert(alert, tgCfg),
+    sendDiscordAlert(alert, discordCfg),
   ]);
 }

@@ -123,6 +123,7 @@ export default function NotificationsPage() {
   const [discordUrl, setDiscordUrl] = useState("");
 
   const [saving, setSaving] = useState<ProviderName | null>(null);
+  const [savedFlag, setSavedFlag] = useState<Partial<Record<ProviderName, boolean>>>({});
   const [testing, setTesting] = useState<ProviderName | null>(null);
   const [feedback, setFeedback] = useState<Partial<Record<ProviderName, string>>>({});
   const [deliveryLogs, setDeliveryLogs] = useState<DeliveryLog[]>([]);
@@ -164,7 +165,8 @@ export default function NotificationsPage() {
       if (!res.ok) {
         setFeedback((prev) => ({ ...prev, [provider]: data.error || "Failed to save" }));
       } else {
-        setFeedback((prev) => ({ ...prev, [provider]: "Saved to Neon PostgreSQL!" }));
+        setSavedFlag((prev) => ({ ...prev, [provider]: true }));
+        setFeedback((prev) => ({ ...prev, [provider]: "Saved ✓" }));
         await loadChannels();
       }
     } finally {
@@ -228,11 +230,16 @@ export default function NotificationsPage() {
                   <div>
                     <h2 className="text-sm font-semibold text-zinc-100">Resend Email</h2>
                     <span
-                      className={`font-mono text-[10px] ${
+                      className={`inline-flex items-center gap-1.5 font-mono text-[10px] ${
                         channelStatus.Resend.configured ? "text-emerald-400" : "text-amber-400"
                       }`}
                     >
-                      {channelStatus.Resend.configured ? "CONFIGURED" : "NOT CONFIGURED"}
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          channelStatus.Resend.configured ? "bg-emerald-400" : "bg-amber-400"
+                        }`}
+                      />
+                      {channelStatus.Resend.configured ? "SAVED · READY" : "NOT CONFIGURED"}
                     </span>
                   </div>
                 </div>
@@ -287,7 +294,18 @@ export default function NotificationsPage() {
                 </button>
               </div>
               {feedback.Resend && (
-                <p className="font-mono text-[11px] text-zinc-300">{feedback.Resend}</p>
+                <p
+                  className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${
+                    savedFlag.Resend || feedback.Resend.includes("delivered")
+                      ? "text-emerald-400"
+                      : "text-zinc-300"
+                  }`}
+                >
+                  {(savedFlag.Resend || feedback.Resend.includes("delivered")) && (
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  )}
+                  {feedback.Resend}
+                </p>
               )}
             </div>
           </form>
@@ -306,11 +324,16 @@ export default function NotificationsPage() {
                   <div>
                     <h2 className="text-sm font-semibold text-zinc-100">Telegram Bot</h2>
                     <span
-                      className={`font-mono text-[10px] ${
+                      className={`inline-flex items-center gap-1.5 font-mono text-[10px] ${
                         channelStatus.Telegram.configured ? "text-emerald-400" : "text-amber-400"
                       }`}
                     >
-                      {channelStatus.Telegram.configured ? "CONFIGURED" : "NOT CONFIGURED"}
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          channelStatus.Telegram.configured ? "bg-emerald-400" : "bg-amber-400"
+                        }`}
+                      />
+                      {channelStatus.Telegram.configured ? "SAVED · READY" : "NOT CONFIGURED"}
                     </span>
                   </div>
                 </div>
@@ -366,7 +389,18 @@ export default function NotificationsPage() {
                 </button>
               </div>
               {feedback.Telegram && (
-                <p className="font-mono text-[11px] text-zinc-300">{feedback.Telegram}</p>
+                <p
+                  className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${
+                    savedFlag.Telegram || feedback.Telegram.includes("delivered")
+                      ? "text-emerald-400"
+                      : "text-zinc-300"
+                  }`}
+                >
+                  {(savedFlag.Telegram || feedback.Telegram.includes("delivered")) && (
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  )}
+                  {feedback.Telegram}
+                </p>
               )}
             </div>
           </form>
@@ -385,11 +419,16 @@ export default function NotificationsPage() {
                   <div>
                     <h2 className="text-sm font-semibold text-zinc-100">Discord Webhook</h2>
                     <span
-                      className={`font-mono text-[10px] ${
+                      className={`inline-flex items-center gap-1.5 font-mono text-[10px] ${
                         channelStatus.Discord.configured ? "text-emerald-400" : "text-amber-400"
                       }`}
                     >
-                      {channelStatus.Discord.configured ? "CONFIGURED" : "NOT CONFIGURED"}
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          channelStatus.Discord.configured ? "bg-emerald-400" : "bg-amber-400"
+                        }`}
+                      />
+                      {channelStatus.Discord.configured ? "SAVED · READY" : "NOT CONFIGURED"}
                     </span>
                   </div>
                 </div>
@@ -436,7 +475,18 @@ export default function NotificationsPage() {
                 </button>
               </div>
               {feedback.Discord && (
-                <p className="font-mono text-[11px] text-zinc-300">{feedback.Discord}</p>
+                <p
+                  className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${
+                    savedFlag.Discord || feedback.Discord.includes("delivered")
+                      ? "text-emerald-400"
+                      : "text-zinc-300"
+                  }`}
+                >
+                  {(savedFlag.Discord || feedback.Discord.includes("delivered")) && (
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  )}
+                  {feedback.Discord}
+                </p>
               )}
             </div>
           </form>

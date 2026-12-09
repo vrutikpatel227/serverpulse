@@ -12,13 +12,20 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const provider = body.provider as AlertProvider | undefined;
 
+  const severity = (body.severity || "resolved") as "critical" | "warning" | "resolved";
+
   const payload = {
     monitorName: "ServerPulse Test Probe",
     monitorUrl: "https://serverpulse-k0ft.onrender.com",
-    severity: "warning" as const,
-    message: "Test notification dispatched from your ServerPulse Dashboard.",
-    httpCode: 200,
-    rttMs: 42,
+    severity,
+    message:
+      severity === "resolved"
+        ? "All checks passed! Your notification channel is active and healthy."
+        : severity === "critical"
+          ? "Simulated critical downtime alert from ServerPulse."
+          : "Test warning notification dispatched from ServerPulse.",
+    httpCode: severity === "critical" ? 502 : 200,
+    rttMs: severity === "critical" ? 0 : 42,
   };
 
   let savedConfig: Record<string, string> = {};
