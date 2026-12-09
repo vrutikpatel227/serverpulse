@@ -22,7 +22,6 @@ const COMMANDS = [
   { label: "Incident History", href: "/incidents", icon: AlertTriangle, group: "Pages" },
   { label: "SSL Certificates", href: "/ssl", icon: ShieldCheck, group: "Pages" },
   { label: "Notifications", href: "/notifications", icon: Bell, group: "Pages" },
-  { label: "Public Status Page", href: "/status", icon: Globe, group: "Pages" },
   { label: "Settings & Tunnels", href: "/settings", icon: Settings, group: "Pages" },
   { label: "Admin Login", href: "/login", icon: Lock, group: "Auth" },
 ];

@@ -25,7 +25,6 @@ const NAV_ITEMS = [
   { href: "/incidents", label: "Incidents", icon: AlertTriangle, badge: "2" },
   { href: "/ssl", label: "SSL Certificates", icon: ShieldCheck },
   { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/status", label: "Status Page", icon: Globe },
   { href: "/settings", label: "Settings & Tunnels", icon: Settings },
 ];
 

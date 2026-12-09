@@ -205,9 +205,6 @@ export default function LandingPage() {
             <a href="#architecture" className="hover:text-zinc-100 transition-colors">
               $0 Architecture
             </a>
-            <Link href="/status" className="hover:text-zinc-100 transition-colors">
-              Status Page
-            </Link>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -285,16 +282,6 @@ export default function LandingPage() {
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    router.push("/status");
-                  }}
-                  className="w-full text-left rounded-lg px-3 py-2.5 text-emerald-400 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
-                >
-                  Public Status Page
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
                     router.push("/login");
                   }}
                   className="w-full text-left rounded-lg px-3 py-2.5 text-zinc-100 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
@@ -346,19 +333,12 @@ export default function LandingPage() {
                 <button
                   type="button"
                   onClick={() => setLoginOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-5 py-2 text-xs sm:text-sm font-semibold text-zinc-950 hover:bg-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-5 py-2.5 text-xs sm:text-sm font-semibold text-zinc-950 hover:bg-white transition-colors cursor-pointer"
                 >
                   <Lock className="h-4 w-4" />
                   Admin Sign In
                   <ArrowRight className="h-4 w-4" />
                 </button>
-                <Link
-                  href="/status"
-                  className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-5 py-2 text-xs sm:text-sm font-medium text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900 transition-colors"
-                >
-                  <Globe className="h-4 w-4 text-zinc-400" />
-                  Public Status Page
-                </Link>
               </div>
             </motion.div>
 
@@ -920,7 +900,6 @@ export default function LandingPage() {
             <Link href="/incidents" className="hover:text-white">Incidents</Link>
             <Link href="/ssl" className="hover:text-white">SSL</Link>
             <Link href="/notifications" className="hover:text-white">Notifications</Link>
-            <Link href="/status" className="hover:text-white">Status</Link>
             <Link href="/settings" className="hover:text-white">Settings</Link>
             <Link href="/login" className="hover:text-white">Login</Link>
           </div>
