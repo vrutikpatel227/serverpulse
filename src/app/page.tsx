@@ -103,8 +103,8 @@ export default function LandingPage() {
 
   // Inbuilt Login Modal state
   const [loginOpen, setLoginOpen] = useState(false);
-  const [loginEmail, setLoginEmail] = useState("hrithik@serverpulse.dev");
-  const [loginPassword, setLoginPassword] = useState("StrongPassword!2026");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
@@ -126,7 +126,7 @@ export default function LandingPage() {
         return;
       }
       setLoginOpen(false);
-      router.push("/dashboard");
+      window.location.href = "/dashboard";
     } catch {
       setLoginError("Network error while signing in.");
       setLoginLoading(false);
@@ -964,9 +964,10 @@ export default function LandingPage() {
                       id="m-email"
                       type="email"
                       required
+                      placeholder="you@example.com"
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
-                      className="w-full rounded-lg border border-zinc-800 bg-[#09090b] py-2 pl-9 pr-3 text-sm text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                      className="w-full rounded-lg border border-zinc-800 bg-[#09090b] py-2 pl-9 pr-3 text-sm text-zinc-100 placeholder-zinc-500 focus:border-zinc-600 focus:outline-none"
                     />
                   </div>
                 </div>

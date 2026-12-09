@@ -138,9 +138,9 @@ export function AppShell({
           </button>
         </div>
         <div className="rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 py-2">
-          <p className="text-xs font-medium text-zinc-200">Hrithik Patel</p>
+          <p className="text-xs font-medium text-zinc-200">Admin Session</p>
           <p className="font-mono text-[11px] text-zinc-500 truncate">
-            hrithik@serverpulse.dev
+            Neon Auth · Active
           </p>
         </div>
       </div>
