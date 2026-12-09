@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowLeft, Radio, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import type { ReactNode } from "react";
 
 export function AuthShell({
@@ -38,9 +39,7 @@ export function AuthShell({
           className="rounded-xl border border-zinc-800 bg-[#111114] p-6 sm:p-8 shadow-2xl shadow-black/60"
         >
           <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100">
-              <Radio className="h-4 w-4" />
-            </div>
+            <BrandLogo size="lg" showText={false} />
             <div>
               <h1 className="text-lg font-semibold tracking-tight text-white">{title}</h1>
               <p className="text-xs text-zinc-400">{subtitle}</p>

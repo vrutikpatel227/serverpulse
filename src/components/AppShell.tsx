@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { CommandPalette } from "@/components/CommandPalette";
+import { BrandLogo } from "@/components/BrandLogo";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Monitors", icon: Activity },
@@ -64,18 +65,11 @@ export function AppShell({
     <div className="flex h-full flex-col justify-between">
       <div>
         <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800/80">
-          <Link href="/" className="flex items-center gap-2.5 focus:outline-none">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-100">
-              <Radio className="h-3.5 w-3.5" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold tracking-tight text-zinc-50">
-                ServerPulse
-              </span>
-              <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-                v1.0
-              </span>
-            </div>
+          <Link href="/" className="flex items-center gap-2 focus:outline-none">
+            <BrandLogo size="sm" />
+            <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+              v1.0
+            </span>
           </Link>
         </div>
 

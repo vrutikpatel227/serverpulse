@@ -27,6 +27,7 @@ import {
 import { LatencyChart } from "@/components/LatencyChart";
 import { StatusBadge } from "@/components/StatusBadge";
 import { SpotlightCard } from "@/components/SpotlightCard";
+import { BrandLogo } from "@/components/BrandLogo";
 import { MOCK_DELIVERY_LOGS, MOCK_MONITORS } from "@/lib/mock-data";
 
 const FLOW_STAGES = [
@@ -182,11 +183,8 @@ export default function LandingPage() {
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-[#09090b]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-100">
-              <Radio className="h-3.5 w-3.5" />
-            </div>
-            <span className="text-sm font-semibold tracking-tight text-white">ServerPulse</span>
+          <Link href="/" className="flex items-center">
+            <BrandLogo size="md" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-zinc-400">
