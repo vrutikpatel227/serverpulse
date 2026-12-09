@@ -131,6 +131,7 @@ export default function NotificationsPage() {
   const [feedback, setFeedback] = useState<Partial<Record<ProviderName, string>>>({});
   const [deliveryLogs, setDeliveryLogs] = useState<DeliveryLog[]>([]);
   const [guideTab, setGuideTab] = useState<ProviderName>("Resend");
+  const [testSeverity, setTestSeverity] = useState<"resolved" | "warning" | "critical">("warning");
 
   async function loadChannels() {
     try {
@@ -205,7 +206,7 @@ export default function NotificationsPage() {
       const res = await fetch("/api/notifications/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider }),
+        body: JSON.stringify({ provider, severity: testSeverity }),
       });
       const data = await res.json();
       const ok = Boolean(data.result?.ok);
@@ -240,6 +241,34 @@ export default function NotificationsPage() {
       subtitle="Configure and test Resend, Telegram Bot, and Discord alerts directly from your dashboard"
     >
       <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#111114] px-4 py-3">
+          <span className="text-xs text-zinc-400">
+            Test Alert Mode (applies when clicking <strong className="text-zinc-200">Send Test</strong>):
+          </span>
+          <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-[#09090b] p-0.5">
+            {(
+              [
+                { id: "resolved", label: "Healthy (Green)" },
+                { id: "warning", label: "Site Low (Amber)" },
+                { id: "critical", label: "Site Down (Red)" },
+              ] as const
+            ).map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setTestSeverity(mode.id)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  testSeverity === mode.id
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {/* RESEND */}
           <form
