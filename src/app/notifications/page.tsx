@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Save,
   Send,
+  Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import type { DeliveryLog } from "@/lib/mock-data";
@@ -106,6 +107,8 @@ const PROVIDER_STEPS: Record<
 interface ChannelState {
   configured: boolean;
   summary: string;
+  maskedSecret?: string;
+  targetValue?: string;
 }
 
 export default function NotificationsPage() {
@@ -135,8 +138,36 @@ export default function NotificationsPage() {
       const data = await res.json();
       if (data.channels) {
         setChannelStatus(data.channels);
+        if (data.channels.Resend?.targetValue) {
+          setResendEmail((prev) => prev || data.channels.Resend.targetValue);
+        }
+        if (data.channels.Telegram?.targetValue) {
+          setTgChatId((prev) => prev || data.channels.Telegram.targetValue);
+        }
       }
     } catch {}
+  }
+
+  async function handleDelete(provider: ProviderName) {
+    const res = await fetch("/api/notifications", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider }),
+    });
+    if (res.ok) {
+      if (provider === "Resend") {
+        setResendKey("");
+        setResendEmail("");
+      } else if (provider === "Telegram") {
+        setTgToken("");
+        setTgChatId("");
+      } else {
+        setDiscordUrl("");
+      }
+      setSavedFlag((prev) => ({ ...prev, [provider]: false }));
+      setFeedback((prev) => ({ ...prev, [provider]: "Deleted" }));
+      await loadChannels();
+    }
   }
 
   useEffect(() => {
@@ -249,6 +280,13 @@ export default function NotificationsPage() {
                 Get a free API key from resend.com (3,000 emails/mo) and paste it below.
               </p>
 
+              {channelStatus.Resend.configured && (
+                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 font-mono text-[11px] text-emerald-300 space-y-0.5">
+                  <div className="truncate">Key: {channelStatus.Resend.maskedSecret || "Saved"}</div>
+                  <div className="truncate">To: {channelStatus.Resend.summary}</div>
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 <input
                   type="password"
@@ -292,6 +330,17 @@ export default function NotificationsPage() {
                   )}
                   Send Test
                 </button>
+                {channelStatus.Resend.configured && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete("Resend")}
+                    title="Delete Resend configuration"
+                    aria-label="Delete Resend configuration"
+                    className="inline-flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
               {feedback.Resend && (
                 <p
@@ -344,6 +393,13 @@ export default function NotificationsPage() {
                 your token &amp; chat ID.
               </p>
 
+              {channelStatus.Telegram.configured && (
+                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 font-mono text-[11px] text-emerald-300 space-y-0.5">
+                  <div className="truncate">Token: {channelStatus.Telegram.maskedSecret || "Saved"}</div>
+                  <div className="truncate">{channelStatus.Telegram.summary}</div>
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 <input
                   type="password"
@@ -387,6 +443,17 @@ export default function NotificationsPage() {
                   )}
                   Send Test
                 </button>
+                {channelStatus.Telegram.configured && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete("Telegram")}
+                    title="Delete Telegram configuration"
+                    aria-label="Delete Telegram configuration"
+                    className="inline-flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
               {feedback.Telegram && (
                 <p
@@ -438,6 +505,12 @@ export default function NotificationsPage() {
                 Channel Settings → Integrations → Webhooks → Copy Webhook URL and paste below.
               </p>
 
+              {channelStatus.Discord.configured && (
+                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 font-mono text-[11px] text-emerald-300 truncate">
+                  Webhook: {channelStatus.Discord.maskedSecret || "Saved"}
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 <input
                   type="url"
@@ -473,6 +546,17 @@ export default function NotificationsPage() {
                   )}
                   Send Test
                 </button>
+                {channelStatus.Discord.configured && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete("Discord")}
+                    title="Delete Discord configuration"
+                    aria-label="Delete Discord configuration"
+                    className="inline-flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
               {feedback.Discord && (
                 <p

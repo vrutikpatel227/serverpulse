@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 
+function maskSecret(val?: string): string {
+  if (!val || val.length < 6) return val ? "••••••" : "";
+  return `${val.slice(0, 4)}••••••${val.slice(-4)}`;
+}
+
 export async function GET() {
   const sql = getDb();
   const user = await getSessionUser();
@@ -11,16 +16,22 @@ export async function GET() {
       configured: Boolean(process.env.RESEND_API_KEY && process.env.ALERT_TO_EMAIL),
       enabled: true,
       summary: process.env.ALERT_TO_EMAIL || "",
+      maskedSecret: maskSecret(process.env.RESEND_API_KEY),
+      targetValue: process.env.ALERT_TO_EMAIL || "",
     },
     Telegram: {
       configured: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
       enabled: true,
       summary: process.env.TELEGRAM_CHAT_ID ? `Chat ${process.env.TELEGRAM_CHAT_ID}` : "",
+      maskedSecret: maskSecret(process.env.TELEGRAM_BOT_TOKEN),
+      targetValue: process.env.TELEGRAM_CHAT_ID || "",
     },
     Discord: {
       configured: Boolean(process.env.DISCORD_WEBHOOK_URL),
       enabled: true,
       summary: process.env.DISCORD_WEBHOOK_URL ? "Webhook configured" : "",
+      maskedSecret: maskSecret(process.env.DISCORD_WEBHOOK_URL),
+      targetValue: "",
     },
   };
 
@@ -37,9 +48,20 @@ export async function GET() {
         status[p].enabled = Boolean(r.enabled);
         try {
           const parsed = JSON.parse(String(r.target_label));
-          if (p === "Resend") status[p].summary = parsed.toEmail || "";
-          if (p === "Telegram") status[p].summary = parsed.chatId ? `Chat ${parsed.chatId}` : "";
-          if (p === "Discord") status[p].summary = "Webhook saved in Neon";
+          if (p === "Resend") {
+            status[p].summary = parsed.toEmail || "";
+            status[p].targetValue = parsed.toEmail || "";
+            status[p].maskedSecret = maskSecret(parsed.apiKey);
+          }
+          if (p === "Telegram") {
+            status[p].summary = parsed.chatId ? `Chat ${parsed.chatId}` : "";
+            status[p].targetValue = parsed.chatId || "";
+            status[p].maskedSecret = maskSecret(parsed.botToken);
+          }
+          if (p === "Discord") {
+            status[p].summary = "Webhook saved in Neon";
+            status[p].maskedSecret = maskSecret(parsed.webhookUrl);
+          }
         } catch {}
       }
     }
@@ -88,5 +110,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, provider });
   } catch {
     return NextResponse.json({ error: "Failed to save notification configuration." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const provider = String(body.provider || "") as "Resend" | "Telegram" | "Discord";
+    if (!["Resend", "Telegram", "Discord"].includes(provider)) {
+      return NextResponse.json({ error: "Invalid provider" }, { status: 400 });
+    }
+
+    const sql = getDb();
+    const user = await getSessionUser();
+    if (!sql || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    await sql`
+      DELETE FROM notification_channels
+      WHERE user_id = ${user.id} AND provider = ${provider}
+    `;
+
+    return NextResponse.json({ ok: true, deleted: provider });
+  } catch {
+    return NextResponse.json({ error: "Failed to delete channel." }, { status: 500 });
   }
 }
