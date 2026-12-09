@@ -140,6 +140,9 @@ export default function NotificationsPage() {
       if (data.channels) {
         setChannelStatus(data.channels);
       }
+      if (Array.isArray(data.logs)) {
+        setDeliveryLogs(data.logs);
+      }
     } catch {}
   }
 
@@ -217,19 +220,7 @@ export default function NotificationsPage() {
           : data.result?.error || "Save credentials first, then test",
       }));
 
-      setDeliveryLogs((prev) => [
-        {
-          id: `del-${Date.now()}`,
-          timestamp: new Date().toLocaleTimeString("en-GB"),
-          provider,
-          incidentId: "manual-test",
-          monitorName: "Dashboard Test Dispatch",
-          status: ok ? "delivered" : "failed",
-          attempts: 1,
-          latencyMs: data.result?.latencyMs ?? 0,
-        },
-        ...prev,
-      ]);
+      await loadChannels();
     } finally {
       setTesting(null);
     }

@@ -249,9 +249,28 @@ export async function dispatchAllAlerts(
     } catch {}
   }
 
-  return Promise.all([
+  const results = await Promise.all([
     sendResendEmail(alert, resendCfg),
     sendTelegramAlert(alert, tgCfg),
     sendDiscordAlert(alert, discordCfg),
   ]);
+
+  if (sql) {
+    for (const r of results) {
+      if (!r.configured) continue;
+      try {
+        const logPayload = JSON.stringify({
+          monitorName: alert.monitorName,
+          monitorUrl: alert.monitorUrl,
+          userId: userId ?? null,
+        });
+        await sql`
+          INSERT INTO notification_queue (provider, payload, status, attempts, latency_ms, last_error)
+          VALUES (${r.provider}, ${logPayload}::jsonb, ${r.ok ? "delivered" : "retrying"}, 1, ${r.latencyMs ?? 0}, ${r.error ?? null})
+        `;
+      } catch {}
+    }
+  }
+
+  return results;
 }

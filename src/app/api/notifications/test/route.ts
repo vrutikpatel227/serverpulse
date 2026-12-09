@@ -63,5 +63,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid provider" }, { status: 400 });
   }
 
+  if (sql) {
+    try {
+      const logStatus = result.ok ? "delivered" : "failed";
+      const logPayload = JSON.stringify({
+        monitorName: `Manual Test (${severity})`,
+        monitorUrl: payload.monitorUrl,
+        userId: user?.id ?? null,
+      });
+      await sql`
+        INSERT INTO notification_queue (provider, payload, status, attempts, latency_ms, last_error)
+        VALUES (${result.provider}, ${logPayload}::jsonb, ${logStatus}, 1, ${result.latencyMs ?? 0}, ${result.error ?? null})
+      `;
+    } catch {}
+  }
+
   return NextResponse.json({ ok: true, result });
 }

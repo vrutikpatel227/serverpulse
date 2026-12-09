@@ -35,6 +35,17 @@ export async function GET() {
     },
   };
 
+  let logs: Array<{
+    id: string;
+    timestamp: string;
+    provider: string;
+    incidentId: string;
+    monitorName: string;
+    status: string;
+    attempts: number;
+    latencyMs: number;
+  }> = [];
+
   if (sql && user) {
     const rows = await sql`
       SELECT provider, target_label, enabled
@@ -65,9 +76,32 @@ export async function GET() {
         } catch {}
       }
     }
+
+    try {
+      const logRows = await sql`
+        SELECT id, provider, payload, status, attempts, latency_ms, created_at
+        FROM notification_queue
+        WHERE payload->>'userId' = ${user.id} OR payload->>'userId' IS NULL
+        ORDER BY created_at DESC
+        LIMIT 25
+      `;
+      logs = logRows.map((l) => {
+        const p = (l.payload || {}) as { monitorName?: string };
+        return {
+          id: String(l.id),
+          timestamp: new Date(String(l.created_at)).toLocaleTimeString("en-GB"),
+          provider: String(l.provider),
+          incidentId: String(l.id),
+          monitorName: String(p.monitorName || "Alert Dispatch"),
+          status: String(l.status),
+          attempts: Number(l.attempts ?? 1),
+          latencyMs: Number(l.latency_ms ?? 0),
+        };
+      });
+    } catch {}
   }
 
-  return NextResponse.json({ ok: true, channels: status });
+  return NextResponse.json({ ok: true, channels: status, logs });
 }
 
 export async function POST(request: Request) {
