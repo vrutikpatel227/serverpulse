@@ -1,0 +1,65 @@
+{
+  "timestamp": "2026-12-09T16:42:22.534Z",
+  "tests": [
+    {
+      "name": "Neon PostgreSQL Health Check",
+      "passed": true,
+      "latencyMs": 55,
+      "detail": "db=Neon PostgreSQL, configured=true"
+    },
+    {
+      "name": "Auth Security (Register + Valid Login + Reject Invalid)",
+      "passed": true,
+      "latencyMs": 977,
+      "detail": "reg=201, login=200, badLogin=401"
+    },
+    {
+      "name": "Monitor Creation (Neon Postgres Persistence)",
+      "passed": true,
+      "latencyMs": 271,
+      "detail": "source=neon, id=ff6e97fb-f778-4953-b21d-3f1e2ffc68ef"
+    },
+    {
+      "name": "HTTPS + Keyword Match + SSL Inspection",
+      "passed": true,
+      "latencyMs": 455,
+      "detail": "http=200, kw=true, sslDays=75"
+    },
+    {
+      "name": "Keyword Failure Detection (False-Positive Guard)",
+      "passed": true,
+      "latencyMs": 917,
+      "detail": "status=down, kwMatched=false"
+    },
+    {
+      "name": "Downtime Detection (Unreachable Endpoint)",
+      "passed": true,
+      "latencyMs": 17,
+      "detail": "status=down, err=fetch failed"
+    },
+    {
+      "name": "Public Status API (Neon + Privacy Filter)",
+      "passed": true,
+      "latencyMs": 1351,
+      "detail": "source=neon, publicMonitors=1"
+    },
+    {
+      "name": "Concurrent Monitoring (10 Parallel Probes)",
+      "passed": true,
+      "latencyMs": 1772,
+      "detail": "10/10 succeeded in 1772ms total"
+    }
+  ],
+  "concurrentLatenciesMs": [
+    325,
+    1532,
+    654,
+    702,
+    861,
+    1675,
+    1081,
+    1069,
+    698,
+    731
+  ]
+}

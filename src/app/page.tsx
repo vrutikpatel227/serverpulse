@@ -1,69 +1,919 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Activity,
+  ArrowRight,
+  Bell,
+  Check,
+  CheckCircle2,
+  Copy,
+  Database,
+  Eye,
+  EyeOff,
+  Globe,
+  Lock,
+  Mail,
+  Radio,
+  ShieldCheck,
+  Terminal,
+  X,
+  Zap,
+} from "lucide-react";
+import { LatencyChart } from "@/components/LatencyChart";
+import { StatusBadge } from "@/components/StatusBadge";
+import { MOCK_DELIVERY_LOGS, MOCK_MONITORS } from "@/lib/mock-data";
+
+const FLOW_STAGES = [
+  {
+    id: "probe",
+    step: "01",
+    title: "Async HTTP/HTTPS Probe",
+    subtitle: "Scheduler dispatches non-blocking checks every 20–60s",
+    icon: Activity,
+    payload: `GET https://api.serverpulse.dev/v1/health\n→ HTTP 200 OK · RTT 42ms · TLS 1.3`,
+  },
+  {
+    id: "verify",
+    step: "02",
+    title: "Keyword & SSL Guard",
+    subtitle: "Asserts response body tokens & TLS expiry (30d/15d/7d/1d)",
+    icon: ShieldCheck,
+    payload: `keyword: "\\"status\\":\\"ok\\"" -> MATCHED\nssl_days_remaining: 74 -> HEALTHY`,
+  },
+  {
+    id: "db",
+    step: "03",
+    title: "Supabase Postgres + RLS",
+    subtitle: "Persists telemetry, detects downtime/recovery, enforces RLS",
+    icon: Database,
+    payload: `INSERT INTO probe_logs (monitor_id, rtt_ms, status)\nRLS Policy: auth.uid() = admin_id -> VERIFIED`,
+  },
+  {
+    id: "alert",
+    step: "04",
+    title: "Retry Queue & Alerting",
+    subtitle: "Isolated Resend, Telegram & Discord with exponential backoff",
+    icon: Bell,
+    payload: `Resend: 200 OK | Telegram: 200 OK | Discord: 204 OK\ndup_suppression: true · retry_backoff: exponential`,
+  },
+  {
+    id: "status",
+    step: "05",
+    title: "Hosted Status Page",
+    subtitle: "Updates public/unlisted status view with credentials redacted",
+    icon: Globe,
+    payload: `GET /status -> 4 public monitors visible\nprivate_tunnels: HIDDEN · secrets: REDACTED`,
+  },
+];
+
+const ZERO_COST_STACK = [
+  { layer: "Frontend & Edge Hosting", service: "Next.js + Vercel", cost: "$0 / mo", note: "Free Hobby Tier" },
+  { layer: "Auth & Managed Postgres", service: "Supabase (RLS + Email Auth)", cost: "$0 / mo", note: "Free Tier · No OAuth" },
+  { layer: "Email Alerting", service: "Resend API", cost: "$0 / mo", note: "3,000 emails / mo free" },
+  { layer: "Instant Chat Alerts", service: "Telegram Bot API", cost: "$0 / mo", note: "Unlimited free messages" },
+  { layer: "Team Channel Alerts", service: "Discord Webhooks", cost: "$0 / mo", note: "Unlimited free webhooks" },
+];
+
+export default function LandingPage() {
+  const router = useRouter();
+  const [simState, setSimState] = useState<"healthy" | "spike" | "down">("healthy");
+  const [activeFlow, setActiveFlow] = useState(0);
+  const [tunnelMode, setTunnelMode] = useState<"cloudflare" | "ngrok">("cloudflare");
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
+  // Inbuilt Login Modal state
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("hrithik@serverpulse.dev");
+  const [loginPassword, setLoginPassword] = useState("StrongPassword!2026");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  async function handleModalLogin(e: FormEvent) {
+    e.preventDefault();
+    setLoginError("");
+    setLoginLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || "Sign in failed.");
+        setLoginLoading(false);
+        return;
+      }
+      setLoginOpen(false);
+      router.push("/dashboard");
+    } catch {
+      setLoginError("Network error while signing in.");
+      setLoginLoading(false);
+    }
+  }
+
+  // Auto-advance the live workflow showcase smoothly
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveFlow((prev) => (prev + 1) % FLOW_STAGES.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, []);
+
+  const simData =
+    simState === "healthy"
+      ? MOCK_MONITORS[0].latencyHistory
+      : simState === "spike"
+        ? MOCK_MONITORS[2].latencyHistory
+        : MOCK_MONITORS[3].latencyHistory;
+
+  const simAccent =
+    simState === "healthy" ? "#e4e4e7" : simState === "spike" ? "#f59e0b" : "#ef4444";
+
+  const tunnelCmd =
+    tunnelMode === "cloudflare"
+      ? "cloudflared tunnel --url http://localhost:3000"
+      : "ngrok http 3000";
+
+  function copyTunnel() {
+    navigator.clipboard?.writeText(tunnelCmd);
+    setCopiedCmd(true);
+    setTimeout(() => setCopiedCmd(false), 1500);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="min-h-screen bg-[#09090b] text-zinc-50 selection:bg-zinc-700 selection:text-white">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-[#09090b]/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-100">
+              <Radio className="h-3.5 w-3.5" />
+            </div>
+            <span className="text-sm font-semibold tracking-tight text-white">ServerPulse</span>
+          </Link>
+
+          <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-zinc-400">
+            <a href="#flow" className="hover:text-zinc-100 transition-colors">
+              How It Works
+            </a>
+            <a href="#probing" className="hover:text-zinc-100 transition-colors">
+              Probing
+            </a>
+            <a href="#alerting" className="hover:text-zinc-100 transition-colors">
+              Alerting
+            </a>
+            <a href="#tunnels" className="hover:text-zinc-100 transition-colors">
+              SSL &amp; Tunnels
+            </a>
+            <a href="#architecture" className="hover:text-zinc-100 transition-colors">
+              $0 Architecture
+            </a>
+            <Link href="/status" className="hover:text-zinc-100 transition-colors">
+              Status Page
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white transition-colors"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              Sign in
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition-colors"
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              Open Console
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+      </header>
+
+      <main>
+        {/* HERO SECTION */}
+        <section className="relative bg-hairline-grid border-b border-zinc-800/80">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-72"
+            style={{
+              background:
+                "radial-gradient(ellipse 60% 100% at 50% 0%, rgba(255,255,255,0.06), transparent 70%)",
+            }}
+          />
+
+          <div className="relative mx-auto max-w-6xl px-4 pt-16 pb-20 sm:px-6 lg:pt-24 lg:pb-24">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+              className="mx-auto max-w-3xl text-center"
+            >
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 font-mono text-[11px] text-zinc-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Open-Source Uptime &amp; Latency Telemetry · $0 Baseline
+              </div>
+
+              <h1 className="text-4xl font-semibold tracking-tight text-zinc-50 sm:text-6xl leading-[1.06]">
+                Precision uptime monitoring for engineering teams.
+              </h1>
+
+              <p className="mt-5 text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+                Asynchronous HTTP/HTTPS probing, response keyword assertions, SSL expiration
+                alerts, and resilient Resend, Telegram, and Discord notifications—backed by
+                Supabase PostgreSQL and Row Level Security.
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setLoginOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-5 py-2.5 text-xs sm:text-sm font-semibold text-zinc-950 hover:bg-white transition-colors cursor-pointer"
+                >
+                  <Lock className="h-4 w-4" />
+                  Admin Sign In
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <Link
+                  href="/status"
+                  className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-5 py-2.5 text-xs sm:text-sm font-medium text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900 transition-colors"
+                >
+                  <Globe className="h-4 w-4 text-zinc-400" />
+                  Public Status Page
+                </Link>
+              </div>
+            </motion.div>
+
+            {/* Framed Live Product Console Preview */}
+            <motion.div
+              initial={{ opacity: 0, y: 22 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.12 }}
+              className="mt-14 overflow-hidden rounded-xl border border-zinc-800 bg-[#111114] shadow-2xl shadow-black/60"
+            >
+              {/* Console Top Bar with Red / Yellow / Green Window Dots */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3 bg-[#09090b]">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    <span className="h-2.5 w-2.5 rounded-full bg-red-500 shadow-sm shadow-red-500/40" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-sm shadow-amber-400/40" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-sm shadow-emerald-500/40" />
+                  </div>
+                  <span className="font-mono text-xs text-zinc-400">
+                    serverpulse.dev/dashboard
+                  </span>
+                </div>
+
+                <div
+                  className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-0.5"
+                  role="group"
+                  aria-label="Simulate telemetry state"
+                >
+                  {(
+                    [
+                      { id: "healthy", label: "Nominal" },
+                      { id: "spike", label: "Latency Spike" },
+                      { id: "down", label: "502 Outage" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSimState(tab.id)}
+                      className={`relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                        simState === tab.id ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {simState === tab.id && (
+                        <motion.span
+                          layoutId="hero-sim-tab"
+                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          className="absolute inset-0 rounded-md bg-zinc-100"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Connected 4-Column Hairline KPI Strip */}
+              <div className="grid grid-cols-2 divide-x divide-y sm:divide-y-0 divide-zinc-800 border-b border-zinc-800 sm:grid-cols-4">
+                <div className="p-4">
+                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Fleet Status</p>
+                  <p className="mt-1 font-mono text-lg font-semibold text-zinc-100">
+                    {simState === "healthy" ? "6 / 6 Up" : simState === "spike" ? "5 / 6 Up" : "4 / 6 Up"}
+                  </p>
+                </div>
+                <div className="p-4">
+                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Avg RTT</p>
+                  <p className="mt-1 font-mono text-lg font-semibold text-zinc-100">
+                    {simState === "healthy" ? "42 ms" : simState === "spike" ? "684 ms" : "Timeout"}
+                  </p>
+                </div>
+                <div className="p-4">
+                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Keyword Check</p>
+                  <p className="mt-1 font-mono text-lg font-semibold text-zinc-100">
+                    {simState === "down" ? "Failed" : "Matched"}
+                  </p>
+                </div>
+                <div className="p-4">
+                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Alert Queue</p>
+                  <p className="mt-1 font-mono text-lg font-semibold text-zinc-100">
+                    {simState === "healthy" ? "Idle" : "Dispatched"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Chart + Compact Endpoint Preview */}
+              <div className="grid grid-cols-1 divide-y lg:divide-y-0 lg:divide-x divide-zinc-800 lg:grid-cols-3">
+                <div className="p-5 lg:col-span-2">
+                  <LatencyChart data={simData} height={175} accent={simAccent} />
+                </div>
+
+                <div className="p-5 flex flex-col justify-between bg-[#09090b]/40">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[11px] text-zinc-500">INCIDENT FEED</span>
+                      <StatusBadge
+                        status={
+                          simState === "healthy"
+                            ? "up"
+                            : simState === "spike"
+                              ? "degraded"
+                              : "down"
+                        }
+                      />
+                    </div>
+
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={simState}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16 }}
+                        className="rounded-lg border border-zinc-800 bg-[#09090b] p-3.5 text-xs space-y-2"
+                      >
+                        <p className="font-medium text-zinc-200">
+                          {simState === "healthy"
+                            ? "HTTP 200 OK · Keyword Verified"
+                            : simState === "spike"
+                              ? "Warning: RTT > 500ms SLA"
+                              : "Critical: HTTP 502 Bad Gateway"}
+                        </p>
+                        <p className="text-zinc-400 leading-relaxed">
+                          {simState === "healthy"
+                            ? "All endpoints responding within SLA. TLS 1.3 valid for 74 days."
+                            : simState === "spike"
+                              ? "3 consecutive probes exceeded 500ms. Telegram & Discord notified."
+                              : "Expected keyword missing. Resend, Telegram & Discord alerts queued."}
+                        </p>
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+
+                  <Link
+                    href="/dashboard"
+                    className="mt-4 inline-flex w-full items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800 transition-colors"
+                  >
+                    <span>Open full monitor table</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
+                  </Link>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* ANIMATED END-TO-END WORKFLOW SECTION */}
+        <section id="flow" className="border-b border-zinc-800/80 py-20 bg-[#0b0b0e]">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              className="mb-10 flex flex-wrap items-end justify-between gap-4"
+            >
+              <div>
+                <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+                  Live Execution Flow
+                </p>
+                <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                  How ServerPulse monitors &amp; alerts in real time.
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-2 font-mono text-xs text-zinc-400">
+                <Zap className="h-3.5 w-3.5 text-emerald-400" />
+                Auto-stepping pipeline · Click any stage
+              </span>
+            </motion.div>
+
+            {/* 5-Stage Interactive Stepper with Animated Data-Packet Beam */}
+            <div className="relative">
+              {/* Traveling pulse beam on desktop */}
+              <div
+                className="pointer-events-none absolute left-8 right-8 top-1/2 hidden h-px -translate-y-1/2 bg-zinc-800 lg:block"
+                aria-hidden="true"
+              >
+                <motion.div
+                  animate={{ x: ["0%", "100%"] }}
+                  transition={{ duration: 3.2, repeat: Infinity, ease: "linear" }}
+                  className="h-0.5 w-24 rounded-full bg-gradient-to-r from-transparent via-emerald-400 to-transparent"
+                />
+              </div>
+
+              <div className="relative z-10 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {FLOW_STAGES.map((stage, idx) => {
+                  const Icon = stage.icon;
+                  const isActive = activeFlow === idx;
+                  return (
+                    <motion.button
+                      key={stage.id}
+                      type="button"
+                      onClick={() => setActiveFlow(idx)}
+                      whileHover={{ y: -3 }}
+                      whileTap={{ scale: 0.98 }}
+                      className={`relative text-left rounded-xl border p-4 transition-colors cursor-pointer ${
+                        isActive
+                          ? "border-zinc-500 bg-[#18181b] shadow-lg shadow-black/50"
+                          : "border-zinc-800/90 bg-[#111114] hover:border-zinc-700"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="flow-active-bar"
+                          transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                          className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-emerald-400"
+                        />
+                      )}
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[11px] text-zinc-500">{stage.step}</span>
+                        <div className="flex items-center gap-1.5">
+                          {isActive && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+                          )}
+                          <Icon
+                            className={`h-4 w-4 ${isActive ? "text-emerald-400" : "text-zinc-500"}`}
+                          />
+                        </div>
+                      </div>
+                      <h3 className="mt-3 text-xs sm:text-sm font-semibold text-zinc-100">
+                        {stage.title}
+                      </h3>
+                      <p className="mt-1 text-[11px] text-zinc-400 leading-relaxed">
+                        {stage.subtitle}
+                      </p>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Branching Decision Path Visual */}
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                className="flex items-center justify-between rounded-xl border border-zinc-800 bg-[#111114] px-4 py-3 text-xs"
+              >
+                <span className="flex items-center gap-2 text-zinc-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  HTTP 200 + Keyword Matched + RTT &lt; 800ms
+                </span>
+                <span className="font-mono text-emerald-400">→ Log RTT &amp; Stay Operational</span>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, x: 10 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                className="flex items-center justify-between rounded-xl border border-zinc-800 bg-[#111114] px-4 py-3 text-xs"
+              >
+                <span className="flex items-center gap-2 text-zinc-300">
+                  <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+                  Timeout / 5xx / Keyword Missing
+                </span>
+                <span className="font-mono text-red-400">→ Open Incident + Dispatch Alerts</span>
+              </motion.div>
+            </div>
+
+            {/* Live Stage Trace Output */}
+            <div className="mt-4 overflow-hidden rounded-xl border border-zinc-800 bg-[#09090b] p-4 sm:p-5">
+              <div className="mb-2 flex items-center justify-between font-mono text-[11px] text-zinc-500">
+                <span>STAGE {FLOW_STAGES[activeFlow].step} TRACE</span>
+                <span className="text-emerald-400">ACTIVE</span>
+              </div>
+              <AnimatePresence mode="wait">
+                <motion.pre
+                  key={FLOW_STAGES[activeFlow].id}
+                  initial={{ opacity: 0, x: 8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -8 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-x-auto font-mono text-xs leading-6 text-zinc-200"
+                >
+                  {FLOW_STAGES[activeFlow].payload}
+                </motion.pre>
+              </AnimatePresence>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 1: PROBING & KEYWORD ASSERTIONS */}
+        <section id="probing" className="border-b border-zinc-800/80 py-20">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-2">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+            >
+              <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+                01 / Probing &amp; Keyword Verification
+              </p>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                Catch broken apps that still return HTTP 200.
+              </h2>
+              <p className="mt-4 text-sm text-zinc-400 leading-relaxed">
+                Standard uptime checkers stop at status codes. ServerPulse inspects the response
+                payload for expected keywords, tracks Round Trip Time (RTT), and flags silent
+                application failures before your users notice.
+              </p>
+              <ul className="mt-6 space-y-2.5 text-xs sm:text-sm text-zinc-300">
+                <li className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  Asynchronous HTTP &amp; HTTPS probes (20s–300s intervals)
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  Response-body keyword matching to prevent false-positive uptime
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  Automated incident creation and recovery duration tracking
+                </li>
+              </ul>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              className="rounded-xl border border-zinc-800 bg-[#111114] overflow-hidden"
+            >
+              <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2.5 bg-[#09090b] font-mono text-xs text-zinc-400">
+                <span>probe-assertion.json</span>
+                <span className="text-emerald-400">200 OK · 42ms</span>
+              </div>
+              <pre className="p-5 font-mono text-xs leading-6 text-zinc-300 overflow-x-auto">
+{`{
+  "monitor": "Core API Gateway",
+  "url": "https://api.serverpulse.dev/v1/health",
+  "status_code": 200,
+  "rtt_ms": 42,
+  "keyword_assertion": {
+    "expected": "\\"status\\":\\"ok\\"",
+    "matched": true
+  },
+  "tls_days_remaining": 74
+}`}
+              </pre>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* SECTION 2: MULTI-CHANNEL ALERTING & RETRY QUEUE */}
+        <section id="alerting" className="border-b border-zinc-800/80 py-20 bg-[#0b0b0e]">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-2">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              className="order-2 lg:order-1 rounded-xl border border-zinc-800 bg-[#111114] overflow-hidden"
+            >
+              <div className="border-b border-zinc-800 px-4 py-2.5 bg-[#09090b] font-mono text-xs text-zinc-400">
+                notification_delivery_logs (PostgreSQL)
+              </div>
+              <div className="divide-y divide-zinc-800/80">
+                {MOCK_DELIVERY_LOGS.slice(0, 4).map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex items-center justify-between px-4 py-3 text-xs"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-zinc-500">{log.timestamp}</span>
+                      <span className="font-medium text-zinc-200">{log.provider}</span>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono">
+                      <span className="text-zinc-500">{log.latencyMs}ms</span>
+                      <span className="rounded border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase text-emerald-400">
+                        {log.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              className="order-1 lg:order-2"
+            >
+              <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+                02 / Resilient Alert Pipeline
+              </p>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                Isolated channels with exponential backoff.
+              </h2>
+              <p className="mt-4 text-sm text-zinc-400 leading-relaxed">
+                Resend email, Telegram Bot, and Discord Webhook dispatchers run independently. If a
+                provider rate-limits or times out, failed alerts are persisted in PostgreSQL and
+                retried with exponential backoff and duplicate suppression.
+              </p>
+              <div className="mt-6">
+                <Link
+                  href="/notifications"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-200 hover:text-white"
+                >
+                  Configure notification channels
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* SECTION 3: SSL, LOCAL TUNNELS & HOSTED STATUS PAGE */}
+        <section id="tunnels" className="border-b border-zinc-800/80 py-20">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-2">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              className="rounded-xl border border-zinc-800 bg-[#111114] p-6"
+            >
+              <div className="flex items-center gap-2 font-mono text-xs text-zinc-400">
+                <ShieldCheck className="h-4 w-4 text-zinc-300" />
+                SSL CERTIFICATE GUARD
+              </div>
+              <h3 className="mt-3 text-lg font-semibold text-white">
+                Zero surprise certificate expirations.
+              </h3>
+              <p className="mt-2 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                Every HTTPS monitor automatically inspects TLS validity and dispatches warnings at
+                30, 15, 7, and 1 day remaining.
+              </p>
+              <div className="mt-5 grid grid-cols-4 gap-2 font-mono text-xs">
+                {["30d", "15d", "7d", "1d"].map((d) => (
+                  <div
+                    key={d}
+                    className="rounded-lg border border-zinc-800 bg-[#09090b] py-2.5 text-center text-zinc-200"
+                  >
+                    {d}
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              className="rounded-xl border border-zinc-800 bg-[#111114] p-6"
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 font-mono text-xs text-zinc-400">
+                  <Terminal className="h-4 w-4 text-zinc-300" />
+                  LOCAL TUNNEL MONITORING
+                </span>
+                <div className="flex gap-1 rounded-md border border-zinc-800 bg-[#09090b] p-0.5">
+                  {(["cloudflare", "ngrok"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setTunnelMode(m)}
+                      className={`rounded px-2 py-1 text-[11px] font-medium capitalize cursor-pointer ${
+                        tunnelMode === m ? "bg-zinc-800 text-white" : "text-zinc-500"
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <h3 className="mt-3 text-lg font-semibold text-white">
+                Monitor localhost via Cloudflare Tunnel &amp; Ngrok.
+              </h3>
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-[#09090b] p-3">
+                <code className="overflow-x-auto font-mono text-xs text-zinc-200">
+                  {tunnelCmd}
+                </code>
+                <button
+                  type="button"
+                  onClick={copyTunnel}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                >
+                  {copiedCmd ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedCmd ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* SECTION 4: $0 BASELINE ARCHITECTURE */}
+        <section id="architecture" className="py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+                  04 / Zero-Dollar Baseline
+                </p>
+                <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                  Built to run at $0.00/month.
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-1 font-mono text-xs text-zinc-300">
+                <Lock className="h-3.5 w-3.5 text-zinc-400" />
+                Supabase Auth · Email/Password Only
+              </span>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-zinc-800 bg-[#111114]">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-zinc-800 bg-[#09090b] font-mono text-[11px] uppercase text-zinc-500">
+                    <th className="px-4 py-3">Layer</th>
+                    <th className="px-4 py-3">Provider</th>
+                    <th className="px-4 py-3">Notes</th>
+                    <th className="px-4 py-3 text-right">Baseline Cost</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/80">
+                  {ZERO_COST_STACK.map((row) => (
+                    <tr key={row.layer} className="hover:bg-zinc-900/40">
+                      <td className="px-4 py-3.5 font-medium text-zinc-200">{row.layer}</td>
+                      <td className="px-4 py-3.5 font-mono text-xs text-zinc-300">{row.service}</td>
+                      <td className="px-4 py-3.5 text-zinc-400">{row.note}</td>
+                      <td className="px-4 py-3.5 text-right font-mono text-emerald-400">
+                        {row.cost}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-zinc-800/80 py-10">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center gap-2 text-xs text-zinc-500">
+            <Activity className="h-3.5 w-3.5" />
+            <span>ServerPulse · Open-Source Infrastructure Monitoring · Lead: Hrithik Patel</span>
+          </div>
+          <div className="flex flex-wrap gap-5 text-xs text-zinc-400">
+            <Link href="/dashboard" className="hover:text-white">Dashboard</Link>
+            <Link href="/incidents" className="hover:text-white">Incidents</Link>
+            <Link href="/ssl" className="hover:text-white">SSL</Link>
+            <Link href="/notifications" className="hover:text-white">Notifications</Link>
+            <Link href="/status" className="hover:text-white">Status</Link>
+            <Link href="/settings" className="hover:text-white">Settings</Link>
+            <Link href="/login" className="hover:text-white">Login</Link>
+          </div>
+        </div>
+      </footer>
+
+      {/* Inbuilt Animated Admin Login Modal */}
+      <AnimatePresence>
+        {loginOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setLoginOpen(false)}
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ type: "spring", stiffness: 360, damping: 28 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="modal-login-title"
+              className="relative z-10 w-full max-w-md rounded-xl border border-zinc-800 bg-[#111114] p-6 shadow-2xl"
+            >
+              <div className="mb-5 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100">
+                    <Radio className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 id="modal-login-title" className="text-base font-semibold text-white">
+                      Admin Sign In
+                    </h2>
+                    <p className="text-[11px] text-zinc-400">Email &amp; Password · Strictly No OAuth</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLoginOpen(false)}
+                  aria-label="Close login modal"
+                  className="rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleModalLogin} className="space-y-4">
+                {loginError && (
+                  <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                    {loginError}
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="m-email" className="block text-xs font-medium text-zinc-300 mb-1">
+                    Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                    <input
+                      id="m-email"
+                      type="email"
+                      required
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-800 bg-[#09090b] py-2 pl-9 pr-3 text-sm text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label htmlFor="m-pass" className="block text-xs font-medium text-zinc-300">
+                      Password
+                    </label>
+                    <Link
+                      href="/forgot-password"
+                      className="text-xs text-zinc-400 hover:text-white"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                    <input
+                      id="m-pass"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-800 bg-[#09090b] py-2 pl-9 pr-9 text-sm text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((p) => !p)}
+                      aria-label="Toggle password visibility"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loginLoading}
+                  className="w-full rounded-lg bg-zinc-100 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-white transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {loginLoading ? "Authenticating..." : "Sign In to Console"}
+                </button>
+              </form>
+
+              <div className="mt-4 border-t border-zinc-800 pt-3 flex items-center justify-between text-xs text-zinc-400">
+                <span>New administrator?</span>
+                <Link href="/register" className="font-medium text-zinc-100 hover:underline">
+                  Create Admin Account →
+                </Link>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
