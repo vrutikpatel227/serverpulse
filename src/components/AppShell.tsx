@@ -9,11 +9,8 @@ import {
   AlertTriangle,
   Bell,
   Command,
-  Globe,
-  Home,
   LogOut,
   Menu,
-  Radio,
   Settings,
   ShieldCheck,
   X,
@@ -79,7 +76,7 @@ export function AppShell({
     <div className="flex h-full flex-col justify-between">
       <div>
         <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800/80">
-          <Link href="/" className="flex items-center gap-2 focus:outline-none">
+          <Link href="/dashboard" className="flex items-center gap-2 focus:outline-none">
             <BrandLogo size="sm" />
             <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
               v1.0
@@ -87,17 +84,7 @@ export function AppShell({
           </Link>
         </div>
 
-        <div className="px-3 pt-3">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100 transition-colors"
-          >
-            <Home className="h-3.5 w-3.5" />
-            Product Overview
-          </Link>
-        </div>
-
-        <nav className="mt-1 space-y-0.5 px-3" aria-label="Primary Navigation">
+        <nav className="mt-3 space-y-0.5 px-3" aria-label="Primary Navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =

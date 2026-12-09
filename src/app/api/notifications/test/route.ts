@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { getDb } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 import {
   sendDiscordAlert,
   sendResendEmail,
   sendTelegramAlert,
   type AlertProvider,
 } from "@/lib/notifications";
-import { getMemoryStore } from "@/lib/store";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -13,35 +14,47 @@ export async function POST(request: Request) {
 
   const payload = {
     monitorName: "ServerPulse Test Probe",
-    monitorUrl: "https://serverpulse.dev/health",
+    monitorUrl: "https://serverpulse-k0ft.onrender.com",
     severity: "warning" as const,
-    message: "Test notification dispatched from ServerPulse Notification Settings.",
+    message: "Test notification dispatched from your ServerPulse Dashboard.",
     httpCode: 200,
     rttMs: 42,
   };
 
+  let savedConfig: Record<string, string> = {};
+  const sql = getDb();
+  const user = await getSessionUser();
+  if (sql && user && provider) {
+    const rows = await sql`
+      SELECT target_label FROM notification_channels
+      WHERE user_id = ${user.id} AND provider = ${provider}
+      LIMIT 1
+    `;
+    if (rows.length > 0) {
+      try {
+        savedConfig = JSON.parse(String(rows[0].target_label));
+      } catch {}
+    }
+  }
+
   let result;
   if (provider === "Resend") {
-    result = await sendResendEmail(payload);
+    result = await sendResendEmail(payload, {
+      apiKey: savedConfig.apiKey,
+      toEmail: savedConfig.toEmail,
+    });
   } else if (provider === "Telegram") {
-    result = await sendTelegramAlert(payload);
+    result = await sendTelegramAlert(payload, {
+      botToken: savedConfig.botToken,
+      chatId: savedConfig.chatId,
+    });
   } else if (provider === "Discord") {
-    result = await sendDiscordAlert(payload);
+    result = await sendDiscordAlert(payload, {
+      webhookUrl: savedConfig.webhookUrl,
+    });
   } else {
     return NextResponse.json({ error: "Invalid provider" }, { status: 400 });
   }
-
-  const store = getMemoryStore();
-  store.deliveryLogs.unshift({
-    id: `del-${Date.now()}`,
-    timestamp: new Date().toLocaleTimeString("en-GB") + " IST",
-    provider: result.provider,
-    incidentId: "test-dispatch",
-    monitorName: payload.monitorName,
-    status: result.ok ? "delivered" : result.configured ? "retrying" : "delivered",
-    attempts: 1,
-    latencyMs: result.latencyMs || 120,
-  });
 
   return NextResponse.json({ ok: true, result });
 }

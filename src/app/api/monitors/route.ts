@@ -2,19 +2,31 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getMemoryStore } from "@/lib/store";
 import { getSessionUser } from "@/lib/auth";
+import { runHttpProbe } from "@/lib/probe-engine";
 import type { Monitor } from "@/lib/mock-data";
 
 export async function GET() {
   const sql = getDb();
   if (sql) {
-    const rows = await sql`
-      SELECT id, name, url, protocol, status, uptime_24h, uptime_30d, avg_latency_ms,
-             last_status_code, last_checked_at, interval_sec, expected_keyword,
-             keyword_matched, region, public_on_status_page, ssl_days_remaining,
-             ssl_issuer, ssl_expires_at
-      FROM monitors
-      ORDER BY created_at DESC
-    `;
+    const user = await getSessionUser();
+    const rows = user
+      ? await sql`
+          SELECT id, name, url, protocol, status, uptime_24h, uptime_30d, avg_latency_ms,
+                 last_status_code, last_checked_at, interval_sec, expected_keyword,
+                 keyword_matched, region, public_on_status_page, ssl_days_remaining,
+                 ssl_issuer, ssl_expires_at
+          FROM monitors
+          WHERE user_id = ${user.id} OR user_id IS NULL
+          ORDER BY created_at DESC
+        `
+      : await sql`
+          SELECT id, name, url, protocol, status, uptime_24h, uptime_30d, avg_latency_ms,
+                 last_status_code, last_checked_at, interval_sec, expected_keyword,
+                 keyword_matched, region, public_on_status_page, ssl_days_remaining,
+                 ssl_issuer, ssl_expires_at
+          FROM monitors
+          ORDER BY created_at DESC
+        `;
 
     const monitors: Monitor[] = rows.map((r) => ({
       id: String(r.id),
@@ -25,7 +37,9 @@ export async function GET() {
       uptime24h: Number(r.uptime_24h ?? 100),
       uptime30d: Number(r.uptime_30d ?? 100),
       avgLatencyMs: Number(r.avg_latency_ms ?? 0),
-      lastChecked: r.last_checked_at ? new Date(String(r.last_checked_at)).toLocaleTimeString() : "Pending",
+      lastChecked: r.last_checked_at
+        ? new Date(String(r.last_checked_at)).toLocaleTimeString("en-GB")
+        : "Pending",
       intervalSec: Number(r.interval_sec ?? 30),
       statusCode: Number(r.last_status_code ?? 200),
       keyword: r.expected_keyword ? String(r.expected_keyword) : undefined,
@@ -35,7 +49,9 @@ export async function GET() {
       sslDaysRemaining: r.ssl_days_remaining !== null ? Number(r.ssl_days_remaining) : null,
       sslIssuer: r.ssl_issuer ? String(r.ssl_issuer) : undefined,
       sslExpiresAt: r.ssl_expires_at ? String(r.ssl_expires_at).split("T")[0] : undefined,
-      heartbeatStrip: Array.from({ length: 30 }, () => "up"),
+      heartbeatStrip: Array.from({ length: 30 }, () =>
+        r.status === "down" ? "down" : r.status === "degraded" ? "degraded" : "up"
+      ),
       latencyHistory: [],
     }));
 
@@ -63,13 +79,31 @@ export async function POST(request: Request) {
       );
     }
 
+    // Immediately run the first HTTP/HTTPS + Keyword + SSL probe so SSL & RTT show up right away
+    const initialProbe = await runHttpProbe(url, keyword ?? undefined);
+
     const sql = getDb();
     if (sql) {
       const user = await getSessionUser();
+      const sslDays = initialProbe.ssl?.daysRemaining ?? null;
+      const sslIssuer = initialProbe.ssl?.issuer ?? null;
+      const sslExpiresAt = initialProbe.ssl?.expiresAt
+        ? new Date(initialProbe.ssl.expiresAt).toISOString()
+        : null;
+
       const inserted = await sql`
-        INSERT INTO monitors (user_id, name, url, protocol, interval_sec, expected_keyword, public_on_status_page)
-        VALUES (${user?.id ?? null}, ${name}, ${url}, ${protocol}, ${intervalSec}, ${keyword}, ${publicOnStatusPage})
-        RETURNING id, name, url, protocol, status, uptime_24h, uptime_30d, avg_latency_ms, interval_sec, public_on_status_page
+        INSERT INTO monitors (
+          user_id, name, url, protocol, interval_sec, expected_keyword, keyword_matched,
+          public_on_status_page, status, avg_latency_ms, last_status_code, last_checked_at,
+          ssl_days_remaining, ssl_issuer, ssl_expires_at
+        )
+        VALUES (
+          ${user?.id ?? null}, ${name}, ${url}, ${protocol}, ${intervalSec}, ${keyword},
+          ${initialProbe.keywordMatched ?? null}, ${publicOnStatusPage}, ${initialProbe.status},
+          ${initialProbe.rttMs}, ${initialProbe.statusCode}, ${initialProbe.checkedAt},
+          ${sslDays}, ${sslIssuer}, ${sslExpiresAt}
+        )
+        RETURNING *
       `;
 
       const row = inserted[0];
@@ -83,18 +117,29 @@ export async function POST(request: Request) {
             url: String(row.url),
             protocol: row.protocol,
             status: row.status,
-            uptime24h: Number(row.uptime_24h),
-            uptime30d: Number(row.uptime_30d),
-            avgLatencyMs: Number(row.avg_latency_ms),
-            lastChecked: "Pending first probe",
+            uptime24h: Number(row.uptime_24h ?? 100),
+            uptime30d: Number(row.uptime_30d ?? 100),
+            avgLatencyMs: Number(row.avg_latency_ms ?? 0),
+            lastChecked: "Just now",
             intervalSec: Number(row.interval_sec),
-            statusCode: 200,
+            statusCode: Number(row.last_status_code ?? 200),
             keyword: keyword ?? undefined,
-            region: "ap-south-1",
+            keywordMatched: initialProbe.keywordMatched,
+            region: String(row.region ?? "ap-south-1"),
             publicOnStatusPage: Boolean(row.public_on_status_page),
-            sslDaysRemaining: protocol === "HTTPS" ? 90 : null,
-            heartbeatStrip: Array.from({ length: 30 }, () => "up"),
-            latencyHistory: [],
+            sslDaysRemaining: sslDays,
+            sslIssuer: sslIssuer ?? undefined,
+            sslExpiresAt: initialProbe.ssl?.expiresAt,
+            heartbeatStrip: Array.from({ length: 30 }, () =>
+              row.status === "down" ? "down" : row.status === "degraded" ? "degraded" : "up"
+            ),
+            latencyHistory: [
+              {
+                time: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+                ms: initialProbe.rttMs,
+                status: initialProbe.statusCode,
+              },
+            ],
           },
         },
         { status: 201 }
@@ -106,18 +151,20 @@ export async function POST(request: Request) {
       name,
       url,
       protocol,
-      status: "up",
+      status: initialProbe.status,
       uptime24h: 100.0,
       uptime30d: 100.0,
-      avgLatencyMs: 0,
-      lastChecked: "Pending first probe",
+      avgLatencyMs: initialProbe.rttMs,
+      lastChecked: "Just now",
       intervalSec,
-      statusCode: 200,
+      statusCode: initialProbe.statusCode,
       keyword: keyword ?? undefined,
-      keywordMatched: keyword ? true : undefined,
+      keywordMatched: initialProbe.keywordMatched,
       region: "ap-south-1",
       publicOnStatusPage,
-      sslDaysRemaining: protocol === "HTTPS" ? 90 : null,
+      sslDaysRemaining: initialProbe.ssl?.daysRemaining ?? null,
+      sslIssuer: initialProbe.ssl?.issuer,
+      sslExpiresAt: initialProbe.ssl?.expiresAt,
       heartbeatStrip: Array.from({ length: 30 }, () => "up"),
       latencyHistory: [],
     };

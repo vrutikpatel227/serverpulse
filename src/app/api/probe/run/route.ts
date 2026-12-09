@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { getDb } from "@/lib/db";
 import { runHttpProbe } from "@/lib/probe-engine";
 import { dispatchAllAlerts } from "@/lib/notifications";
 import { getMemoryStore } from "@/lib/store";
 
 /**
- * GET /api/probe/run (Vercel Cron trigger)
+ * GET /api/probe/run (Vercel / External Cron trigger)
  */
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -19,104 +20,116 @@ export async function GET(request: Request) {
 
 /**
  * POST /api/probe/run
- * Executes real HTTP/HTTPS, Keyword, and SSL checks against a target URL or monitorId.
+ * Executes real HTTP/HTTPS, Keyword, and SSL checks against a target URL or Neon monitors.
  */
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
-    const store = getMemoryStore();
 
-    // Option 1: Probe an ad-hoc URL directly (useful for testing & verification)
+    // Option 1: Probe an ad-hoc URL directly
     if (body.url && typeof body.url === "string") {
       const result = await runHttpProbe(body.url, body.keyword);
       return NextResponse.json({ ok: true, probe: result });
     }
 
-    // Option 2: Probe a specific monitor by ID, or all active monitors
+    const sql = getDb();
+    if (sql) {
+      const rows = body.monitorId
+        ? await sql`SELECT * FROM monitors WHERE id = ${body.monitorId}`
+        : await sql`SELECT * FROM monitors WHERE status != 'paused'`;
+
+      const results = [];
+
+      for (const m of rows) {
+        const prevStatus = String(m.status);
+        const probe = await runHttpProbe(
+          String(m.url),
+          m.expected_keyword ? String(m.expected_keyword) : undefined
+        );
+
+        const sslDays = probe.ssl?.daysRemaining ?? m.ssl_days_remaining ?? null;
+        const sslIssuer = probe.ssl?.issuer ?? m.ssl_issuer ?? null;
+        const sslExpiresAt = probe.ssl?.expiresAt
+          ? new Date(probe.ssl.expiresAt).toISOString()
+          : m.ssl_expires_at ?? null;
+
+        await sql`
+          UPDATE monitors
+          SET status = ${probe.status},
+              last_status_code = ${probe.statusCode},
+              avg_latency_ms = ${probe.rttMs},
+              keyword_matched = ${probe.keywordMatched ?? null},
+              last_checked_at = ${probe.checkedAt},
+              ssl_days_remaining = ${sslDays},
+              ssl_issuer = ${sslIssuer},
+              ssl_expires_at = ${sslExpiresAt},
+              updated_at = now()
+          WHERE id = ${m.id}
+        `;
+
+        await sql`
+          INSERT INTO probe_logs (monitor_id, status_code, rtt_ms, keyword_matched, is_up, error_message)
+          VALUES (${m.id}, ${probe.statusCode}, ${probe.rttMs}, ${probe.keywordMatched ?? null}, ${probe.status !== "down"}, ${probe.errorMessage ?? null})
+        `;
+
+        if (probe.status === "down" && prevStatus !== "down") {
+          await sql`
+            INSERT INTO incidents (monitor_id, severity, status, cause, http_code)
+            VALUES (${m.id}, 'critical', 'ongoing', ${probe.errorMessage || "Endpoint unreachable"}, ${probe.statusCode})
+          `;
+          await dispatchAllAlerts({
+            monitorName: String(m.name),
+            monitorUrl: String(m.url),
+            severity: "critical",
+            message: probe.errorMessage || "Endpoint unreachable",
+            httpCode: probe.statusCode,
+            rttMs: probe.rttMs,
+          });
+        } else if (probe.status === "up" && prevStatus === "down") {
+          await sql`
+            UPDATE incidents
+            SET status = 'resolved', resolved_at = now()
+            WHERE monitor_id = ${m.id} AND status = 'ongoing'
+          `;
+          await dispatchAllAlerts({
+            monitorName: String(m.name),
+            monitorUrl: String(m.url),
+            severity: "resolved",
+            message: "Service recovered and passed health checks.",
+            httpCode: probe.statusCode,
+            rttMs: probe.rttMs,
+          });
+        }
+
+        results.push({ monitorId: m.id, name: m.name, probe });
+      }
+
+      return NextResponse.json({ ok: true, source: "neon", count: results.length, results });
+    }
+
+    // Memory fallback
+    const store = getMemoryStore();
     const targets = body.monitorId
       ? store.monitors.filter((m) => m.id === body.monitorId)
       : store.monitors.filter((m) => m.status !== "paused");
 
     const results = [];
-
     for (const monitor of targets) {
-      const prevStatus = monitor.status;
       const probe = await runHttpProbe(monitor.url, monitor.keyword);
-
       monitor.status = probe.status;
       monitor.statusCode = probe.statusCode;
       monitor.avgLatencyMs = probe.rttMs;
       monitor.keywordMatched = probe.keywordMatched;
       monitor.lastChecked = "Just now";
-
       if (probe.ssl && probe.ssl.daysRemaining !== null) {
         monitor.sslDaysRemaining = probe.ssl.daysRemaining;
         monitor.sslIssuer = probe.ssl.issuer;
         monitor.sslExpiresAt = probe.ssl.expiresAt;
       }
-
-      const timeLabel = new Date().toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-      monitor.latencyHistory = [
-        ...monitor.latencyHistory.slice(-11),
-        {
-          time: timeLabel,
-          ms: probe.rttMs,
-          status: probe.statusCode,
-          spike: probe.rttMs > 500,
-        },
-      ];
-
-      // Incident creation & recovery tracking
-      if (probe.status === "down" && prevStatus !== "down") {
-        store.incidents.unshift({
-          id: `inc-${Date.now()}`,
-          monitorId: monitor.id,
-          monitorName: monitor.name,
-          monitorUrl: monitor.url,
-          severity: "critical",
-          status: "ongoing",
-          startedAt: new Date().toISOString(),
-          resolvedAt: null,
-          duration: "Ongoing",
-          cause: probe.errorMessage || "Endpoint unreachable",
-          httpCode: probe.statusCode,
-          notificationsSent: ["Resend", "Telegram", "Discord"],
-        });
-
-        await dispatchAllAlerts({
-          monitorName: monitor.name,
-          monitorUrl: monitor.url,
-          severity: "critical",
-          message: probe.errorMessage || "Endpoint unreachable",
-          httpCode: probe.statusCode,
-          rttMs: probe.rttMs,
-        });
-      } else if (probe.status === "up" && prevStatus === "down") {
-        const ongoing = store.incidents.find(
-          (i) => i.monitorId === monitor.id && i.status === "ongoing"
-        );
-        if (ongoing) {
-          ongoing.status = "resolved";
-          ongoing.resolvedAt = new Date().toISOString();
-          ongoing.duration = "Recovered";
-        }
-        await dispatchAllAlerts({
-          monitorName: monitor.name,
-          monitorUrl: monitor.url,
-          severity: "resolved",
-          message: "Service recovered and passed health checks.",
-          httpCode: probe.statusCode,
-          rttMs: probe.rttMs,
-        });
-      }
-
       results.push({ monitorId: monitor.id, name: monitor.name, probe });
     }
 
-    return NextResponse.json({ ok: true, count: results.length, results });
+    return NextResponse.json({ ok: true, source: "memory", count: results.length, results });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Probe execution failed" },

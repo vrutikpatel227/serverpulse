@@ -1,0 +1,92 @@
+import { NextResponse } from "next/server";
+import { getDb } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
+
+export async function GET() {
+  const sql = getDb();
+  const user = await getSessionUser();
+
+  const status = {
+    Resend: {
+      configured: Boolean(process.env.RESEND_API_KEY && process.env.ALERT_TO_EMAIL),
+      enabled: true,
+      summary: process.env.ALERT_TO_EMAIL || "",
+    },
+    Telegram: {
+      configured: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
+      enabled: true,
+      summary: process.env.TELEGRAM_CHAT_ID ? `Chat ${process.env.TELEGRAM_CHAT_ID}` : "",
+    },
+    Discord: {
+      configured: Boolean(process.env.DISCORD_WEBHOOK_URL),
+      enabled: true,
+      summary: process.env.DISCORD_WEBHOOK_URL ? "Webhook configured" : "",
+    },
+  };
+
+  if (sql && user) {
+    const rows = await sql`
+      SELECT provider, target_label, enabled
+      FROM notification_channels
+      WHERE user_id = ${user.id}
+    `;
+    for (const r of rows) {
+      const p = String(r.provider) as "Resend" | "Telegram" | "Discord";
+      if (status[p]) {
+        status[p].configured = true;
+        status[p].enabled = Boolean(r.enabled);
+        try {
+          const parsed = JSON.parse(String(r.target_label));
+          if (p === "Resend") status[p].summary = parsed.toEmail || "";
+          if (p === "Telegram") status[p].summary = parsed.chatId ? `Chat ${parsed.chatId}` : "";
+          if (p === "Discord") status[p].summary = "Webhook saved in Neon";
+        } catch {}
+      }
+    }
+  }
+
+  return NextResponse.json({ ok: true, channels: status });
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const provider = String(body.provider || "") as "Resend" | "Telegram" | "Discord";
+    if (!["Resend", "Telegram", "Discord"].includes(provider)) {
+      return NextResponse.json({ error: "Invalid provider" }, { status: 400 });
+    }
+
+    const sql = getDb();
+    const user = await getSessionUser();
+    if (!sql || !user) {
+      return NextResponse.json(
+        { error: "Sign in with Neon PostgreSQL enabled to save channel credentials." },
+        { status: 401 }
+      );
+    }
+
+    const configJson = JSON.stringify(body.config || {});
+    const existing = await sql`
+      SELECT id FROM notification_channels
+      WHERE user_id = ${user.id} AND provider = ${provider}
+      LIMIT 1
+    `;
+
+    if (existing.length > 0) {
+      await sql`
+        UPDATE notification_channels
+        SET target_label = ${configJson}, enabled = ${Boolean(body.enabled ?? true)}
+        WHERE id = ${existing[0].id}
+      `;
+    } else {
+      await sql`
+        INSERT INTO notification_channels (user_id, provider, name, target_label, enabled)
+        VALUES (${user.id}, ${provider}, ${`${provider} Alerts`}, ${configJson}, ${Boolean(body.enabled ?? true)})
+      `;
+    }
+
+    return NextResponse.json({ ok: true, provider });
+  } catch {
+    return NextResponse.json({ error: "Failed to save notification configuration." }, { status: 500 });
+  }
+}

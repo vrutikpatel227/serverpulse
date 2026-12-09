@@ -26,10 +26,14 @@ export function computeBackoffMs(attempt: number): number {
   return Math.min(maxMs, baseMs * Math.pow(2, Math.max(0, attempt)));
 }
 
-export async function sendResendEmail(alert: AlertPayload): Promise<DispatchResult> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const to = process.env.ALERT_TO_EMAIL;
-  const from = process.env.RESEND_FROM_EMAIL || "ServerPulse <onboarding@resend.dev>";
+export async function sendResendEmail(
+  alert: AlertPayload,
+  override?: { apiKey?: string; toEmail?: string; fromEmail?: string }
+): Promise<DispatchResult> {
+  const apiKey = override?.apiKey || process.env.RESEND_API_KEY;
+  const to = override?.toEmail || process.env.ALERT_TO_EMAIL;
+  const from =
+    override?.fromEmail || process.env.RESEND_FROM_EMAIL || "ServerPulse <onboarding@resend.dev>";
 
   if (!apiKey || !to) {
     return { provider: "Resend", ok: false, configured: false, latencyMs: 0, error: "Not configured" };
@@ -68,9 +72,12 @@ export async function sendResendEmail(alert: AlertPayload): Promise<DispatchResu
   }
 }
 
-export async function sendTelegramAlert(alert: AlertPayload): Promise<DispatchResult> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+export async function sendTelegramAlert(
+  alert: AlertPayload,
+  override?: { botToken?: string; chatId?: string }
+): Promise<DispatchResult> {
+  const token = override?.botToken || process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = override?.chatId || process.env.TELEGRAM_CHAT_ID;
 
   if (!token || !chatId) {
     return { provider: "Telegram", ok: false, configured: false, latencyMs: 0, error: "Not configured" };
@@ -108,8 +115,11 @@ export async function sendTelegramAlert(alert: AlertPayload): Promise<DispatchRe
   }
 }
 
-export async function sendDiscordAlert(alert: AlertPayload): Promise<DispatchResult> {
-  const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
+export async function sendDiscordAlert(
+  alert: AlertPayload,
+  override?: { webhookUrl?: string }
+): Promise<DispatchResult> {
+  const webhookUrl = override?.webhookUrl || process.env.DISCORD_WEBHOOK_URL;
   if (!webhookUrl) {
     return { provider: "Discord", ok: false, configured: false, latencyMs: 0, error: "Not configured" };
   }
