@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
 import {
   Activity,
   ArrowRight,
@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { LatencyChart } from "@/components/LatencyChart";
 import { StatusBadge } from "@/components/StatusBadge";
+import { SpotlightCard } from "@/components/SpotlightCard";
 import { MOCK_DELIVERY_LOGS, MOCK_MONITORS } from "@/lib/mock-data";
 
 const FLOW_STAGES = [
@@ -80,10 +81,22 @@ const ZERO_COST_STACK = [
 
 export default function LandingPage() {
   const router = useRouter();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 220, damping: 30, restDelta: 0.001 });
+
   const [simState, setSimState] = useState<"healthy" | "spike" | "down">("healthy");
   const [activeFlow, setActiveFlow] = useState(0);
+  const [flowPaused, setFlowPaused] = useState(false);
   const [tunnelMode, setTunnelMode] = useState<"cloudflare" | "ngrok">("cloudflare");
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const [heroCursor, setHeroCursor] = useState({ x: 50, y: 20 });
+
+  function handleHeroMouseMove(e: MouseEvent<HTMLElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setHeroCursor({ x, y });
+  }
 
   // Inbuilt Login Modal state
   const [loginOpen, setLoginOpen] = useState(false);
@@ -119,11 +132,12 @@ export default function LandingPage() {
 
   // Auto-advance the live workflow showcase smoothly
   useEffect(() => {
+    if (flowPaused) return;
     const timer = setInterval(() => {
       setActiveFlow((prev) => (prev + 1) % FLOW_STAGES.length);
     }, 3200);
     return () => clearInterval(timer);
-  }, []);
+  }, [flowPaused]);
 
   const simData =
     simState === "healthy"
@@ -148,6 +162,11 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-50 selection:bg-zinc-700 selection:text-white">
+      {/* Precision Scroll Progress Bar */}
+      <motion.div
+        style={{ scaleX }}
+        className="fixed inset-x-0 top-0 z-50 h-[2px] origin-left bg-gradient-to-r from-zinc-500 via-zinc-100 to-emerald-400"
+      />
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-[#09090b]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
@@ -199,12 +218,14 @@ export default function LandingPage() {
 
       <main>
         {/* HERO SECTION */}
-        <section className="relative bg-hairline-grid border-b border-zinc-800/80">
+        <section
+          onMouseMove={handleHeroMouseMove}
+          className="relative bg-hairline-grid border-b border-zinc-800/80 overflow-hidden"
+        >
           <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-72"
+            className="pointer-events-none absolute inset-0 transition-opacity duration-300"
             style={{
-              background:
-                "radial-gradient(ellipse 60% 100% at 50% 0%, rgba(255,255,255,0.06), transparent 70%)",
+              background: `radial-gradient(650px circle at ${heroCursor.x}% ${heroCursor.y}%, rgba(255,255,255,0.065), transparent 60%)`,
             }}
           />
 
@@ -268,6 +289,21 @@ export default function LandingPage() {
                   <span className="font-mono text-xs text-zinc-400">
                     serverpulse.dev/dashboard
                   </span>
+                  <div className="hidden sm:flex items-end gap-0.5 h-3" aria-hidden="true">
+                    {[0.4, 0.9, 0.6, 1, 0.5, 0.8].map((scale, idx) => (
+                      <motion.span
+                        key={idx}
+                        animate={{ scaleY: [scale, 0.3, 1, scale] }}
+                        transition={{
+                          duration: 1.4,
+                          repeat: Infinity,
+                          delay: idx * 0.15,
+                          ease: "easeInOut",
+                        }}
+                        className="w-0.5 h-full origin-bottom rounded-full bg-emerald-500/80"
+                      />
+                    ))}
+                  </div>
                 </div>
 
                 <div
@@ -409,10 +445,19 @@ export default function LandingPage() {
                   How ServerPulse monitors &amp; alerts in real time.
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-2 font-mono text-xs text-zinc-400">
-                <Zap className="h-3.5 w-3.5 text-emerald-400" />
-                Auto-stepping pipeline · Click any stage
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-2 font-mono text-xs text-zinc-400">
+                  <Zap className="h-3.5 w-3.5 text-emerald-400" />
+                  {flowPaused ? "Paused" : "Auto-stepping"} · Click any stage
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFlowPaused((p) => !p)}
+                  className="rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 font-mono text-[11px] text-zinc-300 hover:border-zinc-700 hover:text-white cursor-pointer"
+                >
+                  {flowPaused ? "Resume" : "Pause"}
+                </button>
+              </div>
             </motion.div>
 
             {/* 5-Stage Interactive Stepper with Animated Data-Packet Beam */}
@@ -655,11 +700,9 @@ export default function LandingPage() {
         {/* SECTION 3: SSL, LOCAL TUNNELS & HOSTED STATUS PAGE */}
         <section id="tunnels" className="border-b border-zinc-800/80 py-20">
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-2">
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
-              className="rounded-xl border border-zinc-800 bg-[#111114] p-6"
+            <SpotlightCard
+              spotlightColor="rgba(255, 255, 255, 0.06)"
+              className="rounded-xl border-zinc-800 bg-[#111114] p-6"
             >
               <div className="flex items-center gap-2 font-mono text-xs text-zinc-400">
                 <ShieldCheck className="h-4 w-4 text-zinc-300" />
@@ -682,13 +725,11 @@ export default function LandingPage() {
                   </div>
                 ))}
               </div>
-            </motion.div>
+            </SpotlightCard>
 
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
-              className="rounded-xl border border-zinc-800 bg-[#111114] p-6"
+            <SpotlightCard
+              spotlightColor="rgba(255, 255, 255, 0.06)"
+              className="rounded-xl border-zinc-800 bg-[#111114] p-6"
             >
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2 font-mono text-xs text-zinc-400">
@@ -726,7 +767,7 @@ export default function LandingPage() {
                   {copiedCmd ? "Copied" : "Copy"}
                 </button>
               </div>
-            </motion.div>
+            </SpotlightCard>
           </div>
         </section>
 
