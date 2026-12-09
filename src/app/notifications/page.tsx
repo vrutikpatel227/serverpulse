@@ -138,12 +138,6 @@ export default function NotificationsPage() {
       const data = await res.json();
       if (data.channels) {
         setChannelStatus(data.channels);
-        if (data.channels.Resend?.targetValue) {
-          setResendEmail((prev) => prev || data.channels.Resend.targetValue);
-        }
-        if (data.channels.Telegram?.targetValue) {
-          setTgChatId((prev) => prev || data.channels.Telegram.targetValue);
-        }
       }
     } catch {}
   }
@@ -301,7 +295,7 @@ export default function NotificationsPage() {
                   required
                   value={resendEmail}
                   onChange={(e) => setResendEmail(e.target.value)}
-                  placeholder={channelStatus.Resend.summary || "Alert Email (you@gmail.com)"}
+                  placeholder="Alert Email (e.g. admin@example.com)"
                   className="w-full rounded-lg border border-zinc-800 bg-[#09090b] px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:border-zinc-600 focus:outline-none"
                 />
               </div>
@@ -414,7 +408,7 @@ export default function NotificationsPage() {
                   required
                   value={tgChatId}
                   onChange={(e) => setTgChatId(e.target.value)}
-                  placeholder={channelStatus.Telegram.summary || "Chat ID (e.g. 123456789)"}
+                  placeholder="Chat ID (e.g. 123456789)"
                   className="w-full rounded-lg border border-zinc-800 bg-[#09090b] px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-500 focus:border-zinc-600 focus:outline-none"
                 />
               </div>
