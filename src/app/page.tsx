@@ -156,6 +156,16 @@ export default function LandingPage() {
       ? "cloudflared tunnel --url http://localhost:3000"
       : "ngrok http 3000";
 
+  function scrollToSection(sectionId: string) {
+    setMobileMenuOpen(false);
+    setTimeout(() => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 120);
+  }
+
   function copyTunnel() {
     navigator.clipboard?.writeText(tunnelCmd);
     setCopiedCmd(true);
@@ -229,61 +239,68 @@ export default function LandingPage() {
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden border-t border-zinc-800 bg-[#09090b] md:hidden"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+              className="border-t border-zinc-800 bg-[#09090b] md:hidden"
             >
-              <nav className="flex flex-col space-y-1 px-4 py-3 text-xs font-medium text-zinc-300">
-                <a
-                  href="#flow"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+              <nav className="flex flex-col space-y-1 px-4 py-3 text-sm font-medium text-zinc-300">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("flow")}
+                  className="w-full text-left rounded-lg px-3 py-2.5 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
                 >
                   How It Works
-                </a>
-                <a
-                  href="#probing"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("probing")}
+                  className="w-full text-left rounded-lg px-3 py-2.5 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
                 >
                   Probing &amp; Keyword Guard
-                </a>
-                <a
-                  href="#alerting"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("alerting")}
+                  className="w-full text-left rounded-lg px-3 py-2.5 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
                 >
                   Resend, Telegram &amp; Discord
-                </a>
-                <a
-                  href="#tunnels"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("tunnels")}
+                  className="w-full text-left rounded-lg px-3 py-2.5 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
                 >
                   SSL &amp; Tunnels
-                </a>
-                <a
-                  href="#architecture"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("architecture")}
+                  className="w-full text-left rounded-lg px-3 py-2.5 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
                 >
                   $0 Architecture
-                </a>
-                <Link
-                  href="/status"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-emerald-400 hover:bg-zinc-900"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    router.push("/status");
+                  }}
+                  className="w-full text-left rounded-lg px-3 py-2.5 text-emerald-400 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
                 >
                   Public Status Page
-                </Link>
-                <Link
-                  href="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-zinc-100 hover:bg-zinc-900"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    router.push("/login");
+                  }}
+                  className="w-full text-left rounded-lg px-3 py-2.5 text-zinc-100 hover:bg-zinc-900 active:bg-zinc-800 cursor-pointer"
                 >
                   Admin Sign In
-                </Link>
+                </button>
               </nav>
             </motion.div>
           )}
