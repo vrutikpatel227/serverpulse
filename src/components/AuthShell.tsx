@@ -19,11 +19,11 @@ export function AuthShell({
       <div className="relative z-10 w-full max-w-md">
         <div className="mb-6 flex items-center justify-between">
           <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors"
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Console
+            Back to Home
           </Link>
           <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 font-mono text-[11px] text-zinc-300">
             <ShieldCheck className="h-3 w-3 text-zinc-400" />
