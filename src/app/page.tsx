@@ -17,6 +17,7 @@ import {
   Globe,
   Lock,
   Mail,
+  Menu,
   Radio,
   ShieldCheck,
   Terminal,
@@ -89,6 +90,7 @@ export default function LandingPage() {
   const [flowPaused, setFlowPaused] = useState(false);
   const [tunnelMode, setTunnelMode] = useState<"cloudflare" | "ngrok">("cloudflare");
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [heroCursor, setHeroCursor] = useState({ x: 50, y: 20 });
 
   function handleHeroMouseMove(e: MouseEvent<HTMLElement>) {
@@ -198,7 +200,7 @@ export default function LandingPage() {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <Link
               href="/login"
               className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white transition-colors"
@@ -207,13 +209,85 @@ export default function LandingPage() {
             </Link>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition-colors"
             >
               Open Console
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? "Close mobile menu" : "Open mobile menu"}
+              className="inline-flex md:hidden items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-2 text-zinc-300 hover:text-white cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Navigation Dropdown */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden border-t border-zinc-800 bg-[#09090b] md:hidden"
+            >
+              <nav className="flex flex-col space-y-1 px-4 py-3 text-xs font-medium text-zinc-300">
+                <a
+                  href="#flow"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                >
+                  How It Works
+                </a>
+                <a
+                  href="#probing"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                >
+                  Probing &amp; Keyword Guard
+                </a>
+                <a
+                  href="#alerting"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                >
+                  Resend, Telegram &amp; Discord
+                </a>
+                <a
+                  href="#tunnels"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                >
+                  SSL &amp; Tunnels
+                </a>
+                <a
+                  href="#architecture"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 hover:bg-zinc-900"
+                >
+                  $0 Architecture
+                </a>
+                <Link
+                  href="/status"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 text-emerald-400 hover:bg-zinc-900"
+                >
+                  Public Status Page
+                </Link>
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 text-zinc-100 hover:bg-zinc-900"
+                >
+                  Admin Sign In
+                </Link>
+              </nav>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       <main>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -9,41 +10,100 @@ import {
   CheckCircle2,
   Globe,
   Radio,
+  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import { MOCK_INCIDENTS, MOCK_MONITORS } from "@/lib/mock-data";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UptimeBars } from "@/components/UptimeBars";
+import type { MonitorStatus } from "@/lib/mock-data";
+
+interface PublicMonitor {
+  id: string;
+  name: string;
+  status: MonitorStatus;
+  uptime24h?: number;
+  uptime30d?: number;
+  uptime_30d?: number;
+  avgLatencyMs?: number;
+  avg_latency_ms?: number;
+  heartbeatStrip?: Array<"up" | "degraded" | "down">;
+}
+
+interface PublicIncident {
+  id: string;
+  monitorName?: string;
+  monitor_name?: string;
+  severity: string;
+  status: string;
+  startedAt?: string;
+  started_at?: string;
+  duration?: string;
+  cause: string;
+}
 
 export default function PublicStatusPage() {
-  const publicMonitors = MOCK_MONITORS.filter((m) => m.publicOnStatusPage);
-  const hasDown = publicMonitors.some((m) => m.status === "down");
-  const hasDegraded = publicMonitors.some((m) => m.status === "degraded");
+  const [monitors, setMonitors] = useState<PublicMonitor[]>([]);
+  const [incidents, setIncidents] = useState<PublicIncident[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState<string>("");
+
+  async function loadStatus() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/status");
+      const data = await res.json();
+      if (res.ok) {
+        setMonitors(Array.isArray(data.monitors) ? data.monitors : []);
+        setIncidents(Array.isArray(data.incidents) ? data.incidents : []);
+        setUpdatedAt(new Date().toLocaleTimeString("en-GB"));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadStatus();
+  }, []);
+
+  const hasDown = monitors.some((m) => m.status === "down");
+  const hasDegraded = monitors.some((m) => m.status === "degraded");
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100">
-      <header className="border-b border-zinc-800 bg-[#09090b]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-[#09090b]/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-              <Radio className="h-5 w-5" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100">
+              <Radio className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold tracking-tight">ServerPulse Status</h1>
+              <h1 className="text-base sm:text-lg font-semibold tracking-tight text-white">
+                ServerPulse Status
+              </h1>
               <p className="font-mono text-[11px] text-zinc-400">
                 Public Service Health · Privacy-Safe View
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs text-zinc-300">
-              <Globe className="h-3.5 w-3.5 text-cyan-400" />
-              Public Visibility
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={loadStatus}
+              aria-label="Refresh status"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-300">
+              <Globe className="h-3.5 w-3.5 text-emerald-400" />
+              Public
             </span>
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-700 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Home
@@ -52,14 +112,14 @@ export default function PublicStatusPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
         {/* Global Status Banner */}
         <motion.section
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`rounded-2xl border p-6 ${
+          className={`rounded-xl border p-5 sm:p-6 ${
             hasDown
-              ? "border-rose-500/40 bg-rose-500/10"
+              ? "border-red-500/40 bg-red-500/10"
               : hasDegraded
                 ? "border-amber-500/40 bg-amber-500/10"
                 : "border-emerald-500/30 bg-emerald-500/10"
@@ -69,79 +129,109 @@ export default function PublicStatusPage() {
             <div className="flex items-center gap-3">
               {hasDown || hasDegraded ? (
                 <AlertTriangle
-                  className={`h-7 w-7 ${hasDown ? "text-rose-400" : "text-amber-400"}`}
+                  className={`h-6 w-6 shrink-0 ${hasDown ? "text-red-400" : "text-amber-400"}`}
                 />
               ) : (
-                <CheckCircle2 className="h-7 w-7 text-emerald-400" />
+                <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-400" />
               )}
               <div>
-                <h2 className="text-lg font-semibold text-zinc-100">
-                  {hasDown
-                    ? "Partial Service Disruption"
-                    : hasDegraded
-                      ? "Degraded Performance Detected"
-                      : "All Public Systems Operational"}
+                <h2 className="text-base sm:text-lg font-semibold text-white">
+                  {loading
+                    ? "Checking public services..."
+                    : hasDown
+                      ? "Partial Service Disruption"
+                      : hasDegraded
+                        ? "Degraded Performance Detected"
+                        : "All Public Systems Operational"}
                 </h2>
                 <p className="text-xs text-zinc-300">
-                  Showing {publicMonitors.length} publicly visible services · Private &amp; local
-                  tunnel monitors are hidden.
+                  Showing {monitors.length} publicly visible service{monitors.length === 1 ? "" : "s"} ·
+                  Internal monitors &amp; credentials are hidden.
                 </p>
               </div>
             </div>
-            <span className="font-mono text-xs text-zinc-300">Updated 8s ago</span>
+            {updatedAt && (
+              <span className="font-mono text-xs text-zinc-400">Updated {updatedAt}</span>
+            )}
           </div>
         </motion.section>
 
         {/* Monitored Public Services */}
         <section aria-labelledby="public-services-heading" className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 id="public-services-heading" className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="public-services-heading"
+              className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-400"
+            >
               Service Components
             </h2>
             <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              Credentials &amp; internal endpoints redacted
+              Credentials &amp; private endpoints redacted
             </span>
           </div>
 
-          <div className="divide-y divide-slate-800/80 rounded-2xl border border-zinc-800 bg-[#111114]">
-            {publicMonitors.map((monitor) => (
-              <div
-                key={monitor.id}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="text-sm font-semibold text-zinc-100">{monitor.name}</span>
-                    <StatusBadge status={monitor.status} />
-                  </div>
-                  <p className="font-mono text-xs text-zinc-400">
-                    30-day uptime: <span className="text-zinc-200">{monitor.uptime30d}%</span> ·
-                    Avg RTT:{" "}
-                    <span className="text-zinc-200">
-                      {monitor.avgLatencyMs > 0 ? `${monitor.avgLatencyMs} ms` : "Timeout"}
-                    </span>
-                  </p>
-                </div>
+          {loading ? (
+            <div className="rounded-xl border border-zinc-800 bg-[#111114] p-6 font-mono text-xs text-zinc-500">
+              Loading live service telemetry...
+            </div>
+          ) : monitors.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-800 bg-[#111114] p-8 text-center space-y-2">
+              <p className="text-sm font-medium text-zinc-200">
+                No public monitors published yet
+              </p>
+              <p className="text-xs text-zinc-500">
+                Administrators can mark monitors as &ldquo;Show on public status page&rdquo; from the
+                console.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-[#111114]">
+              {monitors.map((monitor) => {
+                const uptime = monitor.uptime30d ?? monitor.uptime_30d ?? 100;
+                const latency = monitor.avgLatencyMs ?? monitor.avg_latency_ms ?? 0;
+                const strip =
+                  monitor.heartbeatStrip ??
+                  Array.from({ length: 30 }, () =>
+                    monitor.status === "down" ? "down" : monitor.status === "degraded" ? "degraded" : "up"
+                  );
 
-                <UptimeBars strip={monitor.heartbeatStrip} />
-              </div>
-            ))}
-          </div>
+                return (
+                  <div
+                    key={monitor.id}
+                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="text-sm font-semibold text-zinc-100">{monitor.name}</span>
+                        <StatusBadge status={monitor.status} />
+                      </div>
+                      <p className="font-mono text-xs text-zinc-400">
+                        30d uptime: <span className="text-zinc-200">{uptime}%</span> · Avg RTT:{" "}
+                        <span className="text-zinc-200">
+                          {latency > 0 ? `${latency} ms` : "Pending"}
+                        </span>
+                      </p>
+                    </div>
+
+                    <UptimeBars strip={strip} />
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Planned Maintenance */}
-        <section className="rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-5">
+        <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5">
           <div className="flex items-start gap-3">
-            <CalendarClock className="mt-0.5 h-5 w-5 text-indigo-400 shrink-0" />
+            <CalendarClock className="mt-0.5 h-5 w-5 text-zinc-400 shrink-0" />
             <div>
               <h2 className="text-sm font-semibold text-zinc-100">
-                Planned Maintenance Announcement
+                Planned Maintenance
               </h2>
-              <p className="mt-1 text-xs text-zinc-300">
-                <span className="font-mono text-indigo-300">2026-12-12 02:00–02:30 UTC</span> —
-                Automated TLS certificate renewal for edge webhook workers. Zero downtime expected
-                for Core API Gateway.
+              <p className="mt-1 text-xs text-zinc-400">
+                No scheduled maintenance windows at this time. All edge probes operating normally.
               </p>
             </div>
           </div>
@@ -149,34 +239,45 @@ export default function PublicStatusPage() {
 
         {/* Recent Public Incident History */}
         <section aria-labelledby="public-incidents-heading" className="space-y-3">
-          <h2 id="public-incidents-heading" className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+          <h2
+            id="public-incidents-heading"
+            className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-400"
+          >
             Recent Incident History
           </h2>
-          <div className="space-y-3">
-            {MOCK_INCIDENTS.slice(0, 4).map((inc) => (
-              <div
-                key={inc.id}
-                className="rounded-xl border border-zinc-800 bg-[#111114] p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        inc.status === "ongoing"
-                          ? "bg-rose-500 animate-pulse"
-                          : "bg-emerald-400"
-                      }`}
-                    />
-                    <span className="text-sm font-medium text-zinc-100">{inc.monitorName}</span>
+          {incidents.length === 0 ? (
+            <div className="rounded-xl border border-zinc-800 bg-[#111114] p-5 text-xs text-zinc-500">
+              No public incidents recorded.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {incidents.map((inc) => (
+                <div
+                  key={inc.id}
+                  className="rounded-xl border border-zinc-800 bg-[#111114] p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          inc.status === "ongoing"
+                            ? "bg-red-500 animate-pulse"
+                            : "bg-emerald-400"
+                        }`}
+                      />
+                      <span className="text-sm font-medium text-zinc-100">
+                        {inc.monitorName || inc.monitor_name}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs text-zinc-400">
+                      {inc.startedAt || inc.started_at}
+                    </span>
                   </div>
-                  <span className="font-mono text-xs text-zinc-400">
-                    {inc.startedAt} · {inc.duration}
-                  </span>
+                  <p className="mt-1.5 text-xs text-zinc-400">{inc.cause}</p>
                 </div>
-                <p className="mt-2 text-xs text-zinc-400">{inc.cause}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       </main>
     </div>
