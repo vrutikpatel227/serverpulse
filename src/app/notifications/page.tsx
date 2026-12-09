@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { motion } from "framer-motion";
 import {
   Bell,
   CheckCircle2,
+  ExternalLink,
+  HelpCircle,
   Mail,
   MessageSquare,
   RefreshCw,
@@ -14,6 +17,91 @@ import { AppShell } from "@/components/AppShell";
 import type { DeliveryLog } from "@/lib/mock-data";
 
 type ProviderName = "Resend" | "Telegram" | "Discord";
+
+const PROVIDER_STEPS: Record<
+  ProviderName,
+  {
+    title: string;
+    badge: string;
+    linkLabel: string;
+    linkHref: string;
+    steps: Array<{ step: string; title: string; desc: string }>;
+    note: string;
+  }
+> = {
+  Resend: {
+    title: "How to Connect Resend Email",
+    badge: "3,000 free emails / mo",
+    linkLabel: "Open resend.com",
+    linkHref: "https://resend.com",
+    steps: [
+      {
+        step: "01",
+        title: "Generate API Key",
+        desc: "Sign up at resend.com → API Keys → Create API Key (Sending access) and copy the key starting with re_...",
+      },
+      {
+        step: "02",
+        title: "Paste & Save Above",
+        desc: "Paste the re_... key and your alert email address into the Resend Email card above, then click Save.",
+      },
+      {
+        step: "03",
+        title: "Send Test Alert",
+        desc: "Click Send Test to dispatch a real email and verify it arrives in your inbox.",
+      },
+    ],
+    note: "Free tier tip: Without a custom verified domain, Resend delivers test emails only to the email address used to create your Resend account.",
+  },
+  Telegram: {
+    title: "How to Connect Telegram Bot",
+    badge: "100% free & instant",
+    linkLabel: "Open @BotFather",
+    linkHref: "https://t.me/BotFather",
+    steps: [
+      {
+        step: "01",
+        title: "Create Bot Token",
+        desc: "Message @BotFather on Telegram with /newbot, pick a name, and copy the Bot Token (123456:ABC...).",
+      },
+      {
+        step: "02",
+        title: "Get Your Chat ID",
+        desc: "Send 'hi' to your new bot, then open api.telegram.org/bot<TOKEN>/getUpdates in your browser and copy the numeric chat.id.",
+      },
+      {
+        step: "03",
+        title: "Save & Test",
+        desc: "Paste both values into the Telegram Bot card above, click Save, and hit Send Test for an instant Telegram ping.",
+      },
+    ],
+    note: "Tip: For team alerts, add your bot to a Telegram group, send a message in the group, and use the negative group chat.id (e.g. -100...).",
+  },
+  Discord: {
+    title: "How to Connect Discord Webhook",
+    badge: "100% free",
+    linkLabel: "Discord Webhook Docs",
+    linkHref: "https://support.discord.com/hc/en-us/articles/228383668",
+    steps: [
+      {
+        step: "01",
+        title: "Create Channel Webhook",
+        desc: "Open Discord → Channel Settings (gear icon) → Integrations → Webhooks → New Webhook.",
+      },
+      {
+        step: "02",
+        title: "Copy & Save URL",
+        desc: "Click Copy Webhook URL, paste it into the Discord Webhook card above, and click Save.",
+      },
+      {
+        step: "03",
+        title: "Verify Embed Card",
+        desc: "Click Send Test to post a formatted ServerPulse alert embed directly into your Discord channel.",
+      },
+    ],
+    note: "Security: Webhook URLs are stored server-side in Neon PostgreSQL and never exposed publicly.",
+  },
+};
 
 interface ChannelState {
   configured: boolean;
@@ -38,6 +126,7 @@ export default function NotificationsPage() {
   const [testing, setTesting] = useState<ProviderName | null>(null);
   const [feedback, setFeedback] = useState<Partial<Record<ProviderName, string>>>({});
   const [deliveryLogs, setDeliveryLogs] = useState<DeliveryLog[]>([]);
+  const [guideTab, setGuideTab] = useState<ProviderName>("Resend");
 
   async function loadChannels() {
     try {
@@ -352,6 +441,78 @@ export default function NotificationsPage() {
             </div>
           </form>
         </div>
+
+        {/* Interactive Step-by-Step Setup Guide */}
+        <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <HelpCircle className="h-4 w-4 text-zinc-300" />
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-100">
+                  Step-by-Step Connection Guide
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Follow these 3 steps to generate credentials and test live alerts.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-[#09090b] p-0.5">
+              {(["Resend", "Telegram", "Discord"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setGuideTab(tab)}
+                  className={`relative rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    guideTab === tab ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {guideTab === tab && (
+                    <motion.span
+                      layoutId="notif-guide-tab"
+                      transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                      className="absolute inset-0 rounded-md bg-zinc-100"
+                    />
+                  )}
+                  <span className="relative z-10">{tab}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-[#09090b] px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="font-semibold text-zinc-100">{PROVIDER_STEPS[guideTab].title}</span>
+              <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
+                {PROVIDER_STEPS[guideTab].badge}
+              </span>
+            </div>
+            <a
+              href={PROVIDER_STEPS[guideTab].linkHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-zinc-300 hover:text-white"
+            >
+              {PROVIDER_STEPS[guideTab].linkLabel}
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {PROVIDER_STEPS[guideTab].steps.map((s) => (
+              <div
+                key={s.step}
+                className="rounded-lg border border-zinc-800 bg-[#09090b] p-4 space-y-1.5"
+              >
+                <span className="font-mono text-[11px] text-emerald-400">STEP {s.step}</span>
+                <h3 className="text-xs sm:text-sm font-semibold text-zinc-100">{s.title}</h3>
+                <p className="text-xs text-zinc-400 leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <p className="font-mono text-[11px] text-zinc-400">{PROVIDER_STEPS[guideTab].note}</p>
+        </section>
 
         {/* Delivery Audit Log */}
         <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5">

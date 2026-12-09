@@ -1,7 +1,18 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, Lock, Shield, Terminal, UserPlus, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import {
+  Check,
+  Copy,
+  Lock,
+  Shield,
+  ShieldCheck,
+  Terminal,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import type { AdminUser } from "@/lib/mock-data";
 
@@ -10,6 +21,8 @@ const NGROK_CMD = `ngrok http 3000`;
 
 export default function SettingsPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [tunnelTab, setTunnelTab] = useState<"cloudflare" | "ngrok">("cloudflare");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -31,26 +44,6 @@ export default function SettingsPage() {
       })
       .catch(() => {});
   }, []);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<"Admin" | "Viewer">("Admin");
-  const [tunnelTab, setTunnelTab] = useState<"cloudflare" | "ngrok">("cloudflare");
-  const [copied, setCopied] = useState(false);
-
-  function handleInvite(e: FormEvent) {
-    e.preventDefault();
-    if (!inviteEmail.includes("@")) return;
-    const newUser: AdminUser = {
-      id: `usr-${Date.now()}`,
-      name: inviteEmail.split("@")[0],
-      email: inviteEmail.trim(),
-      role: inviteRole,
-      status: "invited",
-      lastLogin: "Pending activation",
-      authMethod: "Email & Password",
-    };
-    setUsers((prev) => [...prev, newUser]);
-    setInviteEmail("");
-  }
 
   function handleCopy(cmd: string) {
     navigator.clipboard?.writeText(cmd);
@@ -60,116 +53,154 @@ export default function SettingsPage() {
 
   return (
     <AppShell
-      title="Users, Security & Tunnels"
-      subtitle="Admin access control (Email/Password only) and local tunnel monitoring setup"
+      title="Users, Roles & Local Tunnels"
+      subtitle="Understand admin permissions and monitor localhost apps via Cloudflare Tunnel or Ngrok"
     >
       <div className="space-y-6">
-        {/* Admin Users Management */}
-        <section className="rounded-2xl border border-zinc-800 bg-[#111114] p-5 space-y-5">
+        {/* Admin Users & Roles */}
+        <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-emerald-400" />
               <h2 className="text-sm font-semibold text-zinc-100">
-                Administrator Accounts (Supabase Auth + RLS)
+                Administrator Accounts &amp; Permissions
               </h2>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] text-emerald-300">
-              <Lock className="h-3 w-3" />
-              OAuth Disabled by Policy
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-0.5 font-mono text-[11px] text-zinc-300">
+                <Lock className="h-3 w-3 text-emerald-400" />
+                Email &amp; Password Only
+              </span>
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Register New Admin
+              </Link>
+            </div>
           </div>
 
-          <form onSubmit={handleInvite} className="flex flex-col gap-3 sm:flex-row">
-            <input
-              type="email"
-              required
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              placeholder="Invite team admin by email..."
-              aria-label="New admin email"
-              className="flex-1 rounded-lg border border-zinc-800 bg-[#09090b] px-3 py-2 text-xs sm:text-sm text-zinc-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
-            />
-            <select
-              value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as "Admin" | "Viewer")}
-              aria-label="Select role"
-              className="rounded-lg border border-zinc-800 bg-[#09090b] px-3 py-2 text-xs sm:text-sm text-zinc-100 focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="Admin">Admin</option>
-              <option value="Viewer">Viewer</option>
-            </select>
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-100 px-4 py-2 text-xs sm:text-sm font-semibold text-zinc-950 hover:bg-white cursor-pointer"
-            >
-              <UserPlus className="h-4 w-4" />
-              Provision User
-            </button>
-          </form>
-
-          <div className="divide-y divide-slate-800/80 rounded-xl border border-zinc-800 bg-[#09090b]">
-            {users.map((u) => (
-              <div
-                key={u.id}
-                className="flex flex-col gap-2 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p className="text-sm font-medium text-zinc-100">{u.name}</p>
-                  <p className="font-mono text-xs text-zinc-400">{u.email}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
-                  <span className="inline-flex items-center gap-1 rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-300">
-                    <Shield className="h-3 w-3" />
-                    {u.role}
-                  </span>
-                  <span className="text-zinc-400">{u.lastLogin}</span>
-                </div>
+          {/* Role Explanation Cards */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="rounded-lg border border-zinc-800 bg-[#09090b] p-4 space-y-1">
+              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
+                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                Super Admin / Admin
               </div>
-            ))}
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Full control: create, pause, or delete monitors, configure Resend/Telegram/Discord
+                alert keys, resolve incidents, and manage SSL thresholds.
+              </p>
+            </div>
+            <div className="rounded-lg border border-zinc-800 bg-[#09090b] p-4 space-y-1">
+              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
+                <Shield className="h-4 w-4 text-zinc-400" />
+                Viewer (Read-Only)
+              </div>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Read-only observability: can view uptime status, latency charts, SSL expiry, and
+                incident history without modifying monitors or alert credentials.
+              </p>
+            </div>
+          </div>
+
+          {/* Active Logged-in User */}
+          <div className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-[#09090b]">
+            {users.length === 0 ? (
+              <div className="p-4 text-xs text-zinc-500">Loading active session...</div>
+            ) : (
+              users.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-zinc-100">{u.name}</p>
+                    <p className="font-mono text-xs text-zinc-400">{u.email}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
+                    <span className="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
+                      <Shield className="h-3 w-3" />
+                      {u.role}
+                    </span>
+                    <span className="text-zinc-400">{u.lastLogin}</span>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </section>
 
         {/* Local Tunnel Integration Docs */}
-        <section className="rounded-2xl border border-zinc-800 bg-[#111114] p-5 space-y-4">
+        <section className="rounded-xl border border-zinc-800 bg-[#111114] p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-cyan-400" />
-              <h2 className="text-sm font-semibold text-zinc-100">
-                Developer Tunnel Integration (Local Environment Monitoring)
-              </h2>
+              <Terminal className="h-4 w-4 text-emerald-400" />
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-100">
+                  Local Terminal Tunnel Setup (Monitor Localhost Apps)
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Test ServerPulse against an app running on your laptop before deploying it live.
+                </p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTunnelTab("cloudflare")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                  tunnelTab === "cloudflare"
-                    ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-                    : "bg-[#09090b] text-zinc-400 border border-zinc-800"
-                }`}
-              >
-                Cloudflare Tunnel
-              </button>
-              <button
-                type="button"
-                onClick={() => setTunnelTab("ngrok")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                  tunnelTab === "ngrok"
-                    ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-                    : "bg-[#09090b] text-zinc-400 border border-zinc-800"
-                }`}
-              >
-                Ngrok
-              </button>
+            <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-[#09090b] p-0.5">
+              {(["cloudflare", "ngrok"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setTunnelTab(tab)}
+                  className={`relative rounded-md px-3 py-1 text-xs font-medium capitalize cursor-pointer ${
+                    tunnelTab === tab ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {tunnelTab === tab && (
+                    <motion.span
+                      layoutId="settings-tunnel-tab"
+                      transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                      className="absolute inset-0 rounded-md bg-zinc-100"
+                    />
+                  )}
+                  <span className="relative z-10">
+                    {tab === "cloudflare" ? "Cloudflare Tunnel" : "Ngrok"}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 
-          <p className="text-xs text-zinc-400">
-            Expose a locally running service over HTTPS and paste the generated public tunnel URL
-            into ServerPulse&apos;s <span className="text-zinc-200">New Monitor</span> modal. Keep
-            tunnel monitors marked private so they remain hidden from the public status page.
-          </p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded-lg border border-zinc-800 bg-[#09090b] p-4 space-y-1.5">
+              <span className="font-mono text-[11px] text-emerald-400">STEP 01</span>
+              <h3 className="text-xs sm:text-sm font-semibold text-zinc-100">Run Local App</h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Start your local backend or website on your computer (for example, on{" "}
+                <code className="font-mono text-zinc-200">localhost:3000</code>).
+              </p>
+            </div>
+            <div className="rounded-lg border border-zinc-800 bg-[#09090b] p-4 space-y-1.5">
+              <span className="font-mono text-[11px] text-emerald-400">STEP 02</span>
+              <h3 className="text-xs sm:text-sm font-semibold text-zinc-100">Start Tunnel</h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Run the command below in your local terminal to generate a secure public{" "}
+                <code className="font-mono text-zinc-200">https://</code> URL.
+              </p>
+            </div>
+            <div className="rounded-lg border border-zinc-800 bg-[#09090b] p-4 space-y-1.5">
+              <span className="font-mono text-[11px] text-emerald-400">STEP 03</span>
+              <h3 className="text-xs sm:text-sm font-semibold text-zinc-100">Add to Monitors</h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Copy that HTTPS tunnel URL into{" "}
+                <Link href="/dashboard" className="text-zinc-200 underline">
+                  Monitors → New Monitor
+                </Link>{" "}
+                to test live probing &amp; alerts.
+              </p>
+            </div>
+          </div>
 
           <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#09090b] p-3.5">
             <code className="overflow-x-auto font-mono text-xs text-emerald-300">
