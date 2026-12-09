@@ -891,7 +891,9 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-center gap-2 text-xs text-zinc-500">
             <Activity className="h-3.5 w-3.5" />
-            <span>ServerPulse · Open-Source Infrastructure Monitoring · Lead: Hrithik Patel</span>
+            <span>
+              ServerPulse · Developed by <strong className="text-zinc-300 font-medium">Vrutik Patel</strong> · All rights reserved (Unauthorized copying or redistribution prohibited)
+            </span>
           </div>
           <div className="flex flex-wrap gap-5 text-xs text-zinc-400">
             <Link href="/dashboard" className="hover:text-white">Dashboard</Link>

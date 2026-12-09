@@ -73,7 +73,7 @@ function buildAlertHtml(alert: AlertPayload): string {
         </table>
       </div>
       <div style="padding:14px 24px;border-top:1px solid #27272a;font-size:11px;color:#71717a;font-family:monospace;">
-        Automated alert from ServerPulse Infrastructure Monitor
+        ServerPulse Infrastructure Monitor · Developed by Vrutik Patel
       </div>
     </div>
   </div>`;

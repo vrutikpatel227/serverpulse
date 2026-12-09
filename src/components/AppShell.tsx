@@ -146,6 +146,9 @@ export function AppShell({
             {currentUser?.email || "Signed in"}
           </p>
         </div>
+        <p className="px-1 font-mono text-[10px] text-zinc-600">
+          Developed by Vrutik Patel
+        </p>
       </div>
     </div>
   );

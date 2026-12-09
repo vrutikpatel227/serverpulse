@@ -1,7 +1,7 @@
 # ServerPulse
 
-**Open-Source, Developer-Centric Uptime Monitoring Platform**  
-Lead Developer: Hrithik Patel
+**Infrastructure Uptime Monitoring Platform**  
+Developed by **Vrutik Patel** (All rights reserved — available for authorized use and evaluation; unauthorized copying or redistribution is prohibited.)
 
 - **Live Production URL:** https://serverpulse-k0ft.onrender.com
 - **Public Status Page:** https://serverpulse-k0ft.onrender.com/status
