@@ -21,7 +21,7 @@ export function LatencyChart({
   const width = 720;
   const padX = 24;
   const padY = 20;
-  const maxMs = Math.max(...data.map((d) => d.ms), 650) * 1.12;
+  const maxMs = Math.max(...data.map((d) => d.ms), 950) * 1.12;
 
   const points = data.map((d, idx) => {
     const x = padX + (idx / Math.max(data.length - 1, 1)) * (width - padX * 2);
@@ -38,7 +38,7 @@ export function LatencyChart({
   } L ${points[0].x.toFixed(1)} ${height - padY} Z`;
 
   const activePoint = hoveredIdx !== null ? points[hoveredIdx] : points[points.length - 1];
-  const warnY = height - padY - (500 / maxMs) * (height - padY * 2);
+  const warnY = height - padY - (800 / maxMs) * (height - padY * 2);
 
   return (
     <div className="relative w-full">
@@ -64,7 +64,7 @@ export function LatencyChart({
           {showThresholds && (
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-px w-3 border-t border-dashed border-amber-500/70" />
-              500ms SLA
+              800ms SLA
             </span>
           )}
           <span>Peak {Math.max(...data.map((d) => d.ms))} ms</span>

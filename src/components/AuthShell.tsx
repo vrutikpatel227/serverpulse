@@ -50,7 +50,7 @@ export function AuthShell({
         </motion.div>
 
         <p className="mt-6 text-center font-mono text-[11px] text-zinc-600">
-          ServerPulse · Open-Source Infrastructure Monitoring · Strictly No OAuth
+          ServerPulse · Developed by Vrutik Patel · Strictly No OAuth
         </p>
       </div>
     </div>

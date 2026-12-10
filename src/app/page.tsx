@@ -35,9 +35,9 @@ const FLOW_STAGES = [
     id: "probe",
     step: "01",
     title: "Async HTTP/HTTPS Probe",
-    subtitle: "Scheduler dispatches non-blocking checks every 20–60s",
+    subtitle: "Triggered by 5-min external cron (15s–3600s intervals)",
     icon: Activity,
-    payload: `GET https://api.serverpulse.dev/v1/health\n→ HTTP 200 OK · RTT 42ms · TLS 1.3`,
+    payload: `GET https://api.example.com/health\n→ HTTP 200 OK · RTT 42ms · TLS 1.3`,
   },
   {
     id: "verify",
@@ -50,35 +50,36 @@ const FLOW_STAGES = [
   {
     id: "db",
     step: "03",
-    title: "Supabase Postgres + RLS",
-    subtitle: "Persists telemetry, detects downtime/recovery, enforces RLS",
+    title: "Neon Serverless Postgres",
+    subtitle: "Persists telemetry, incidents & JWT-scoped user channels",
     icon: Database,
-    payload: `INSERT INTO probe_logs (monitor_id, rtt_ms, status)\nRLS Policy: auth.uid() = admin_id -> VERIFIED`,
+    payload: `INSERT INTO probe_logs (monitor_id, rtt_ms, is_up)\nJWT Session (jose + bcryptjs) -> VERIFIED`,
   },
   {
     id: "alert",
     step: "04",
-    title: "Retry Queue & Alerting",
-    subtitle: "Isolated Resend, Telegram & Discord with exponential backoff",
+    title: "Alerting & Delivery Logs",
+    subtitle: "Dispatches Resend HTML email, Telegram & Discord alerts",
     icon: Bell,
-    payload: `Resend: 200 OK | Telegram: 200 OK | Discord: 204 OK\ndup_suppression: true · retry_backoff: exponential`,
+    payload: `Resend: 200 OK | Telegram: 200 OK | Discord: 204 OK\nlogged_in: notification_queue (Neon PostgreSQL)`,
   },
   {
     id: "status",
     step: "05",
-    title: "Hosted Status Page",
-    subtitle: "Updates public/unlisted status view with credentials redacted",
+    title: "Live Console & SSL View",
+    subtitle: "Updates private user dashboard with RTT & SSL status",
     icon: Globe,
-    payload: `GET /status -> 4 public monitors visible\nprivate_tunnels: HIDDEN · secrets: REDACTED`,
+    payload: `GET /api/monitors -> user-scoped monitors\nGET /ssl -> live TLS expiry thresholds`,
   },
 ];
 
 const ZERO_COST_STACK = [
-  { layer: "Frontend & Edge Hosting", service: "Next.js + Vercel", cost: "$0 / mo", note: "Free Hobby Tier" },
-  { layer: "Auth & Managed Postgres", service: "Supabase (RLS + Email Auth)", cost: "$0 / mo", note: "Free Tier · No OAuth" },
+  { layer: "Frontend & Backend Hosting", service: "Next.js + Render (Free Tier)", cost: "$0 / mo", note: "Kept awake via 5-min external cron" },
+  { layer: "Auth & Managed Postgres", service: "Neon Serverless Postgres + JWT", cost: "$0 / mo", note: "512 MB Free Tier · Email/Password Only" },
+  { layer: "Automated 24x7 Scheduler", service: "cron-job.org", cost: "$0 / mo", note: "5-min GET /api/probe/run trigger" },
   { layer: "Email Alerting", service: "Resend API", cost: "$0 / mo", note: "3,000 emails / mo free" },
-  { layer: "Instant Chat Alerts", service: "Telegram Bot API", cost: "$0 / mo", note: "Unlimited free messages" },
-  { layer: "Team Channel Alerts", service: "Discord Webhooks", cost: "$0 / mo", note: "Unlimited free webhooks" },
+  { layer: "Instant Chat Alerts", service: "Telegram Bot API", cost: "$0 / mo", note: "Generous free limits (subject to rate limits)" },
+  { layer: "Team Channel Alerts", service: "Discord Webhooks", cost: "$0 / mo", note: "Generous free limits (subject to rate limits)" },
 ];
 
 export default function LandingPage() {
@@ -314,7 +315,7 @@ export default function LandingPage() {
             >
               <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 font-mono text-[11px] text-zinc-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Open-Source Uptime &amp; Latency Telemetry · $0 Baseline
+                Self-Hostable Uptime &amp; Latency Telemetry · $0 Baseline
               </div>
 
               <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-5xl leading-[1.08]">
@@ -357,6 +358,9 @@ export default function LandingPage() {
                   </div>
                   <span className="font-mono text-xs text-zinc-400">
                     serverpulse.dev/dashboard
+                  </span>
+                  <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                    Interactive Demo Data
                   </span>
                   <div className="hidden sm:flex items-end gap-0.5 h-3" aria-hidden="true">
                     {[0.4, 0.9, 0.6, 1, 0.5, 0.8].map((scale, idx) => (
@@ -470,15 +474,15 @@ export default function LandingPage() {
                           {simState === "healthy"
                             ? "HTTP 200 OK · Keyword Verified"
                             : simState === "spike"
-                              ? "Warning: RTT > 500ms SLA"
+                              ? "Warning: RTT > 800ms SLA"
                               : "Critical: HTTP 502 Bad Gateway"}
                         </p>
                         <p className="text-zinc-400 leading-relaxed">
                           {simState === "healthy"
-                            ? "All endpoints responding within SLA. TLS 1.3 valid for 74 days."
+                            ? "All demo endpoints responding within SLA. TLS 1.3 valid for 74 days."
                             : simState === "spike"
-                              ? "3 consecutive probes exceeded 500ms. Telegram & Discord notified."
-                              : "Expected keyword missing. Resend, Telegram & Discord alerts queued."}
+                              ? "Probes exceeded 800ms threshold. Telegram & Discord notified."
+                              : "Expected keyword missing. Resend, Telegram & Discord alerts logged."}
                         </p>
                       </motion.div>
                     </AnimatePresence>
@@ -663,7 +667,7 @@ export default function LandingPage() {
               <ul className="mt-6 space-y-2.5 text-xs sm:text-sm text-zinc-300">
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                  Asynchronous HTTP &amp; HTTPS probes (20s–300s intervals)
+                  Asynchronous HTTP &amp; HTTPS probes (15s–3600s intervals; 5-min cron on Free Tier)
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
@@ -854,7 +858,7 @@ export default function LandingPage() {
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-1 font-mono text-xs text-zinc-300">
                 <Lock className="h-3.5 w-3.5 text-zinc-400" />
-                Supabase Auth · Email/Password Only
+                Neon + JWT Auth · Email/Password Only
               </span>
             </div>
 
@@ -896,6 +900,14 @@ export default function LandingPage() {
             </span>
           </div>
           <div className="flex flex-wrap gap-5 text-xs text-zinc-400">
+            <a
+              href="https://github.com/vrutikpatel227/serverpulse"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-white"
+            >
+              GitHub
+            </a>
             <Link href="/dashboard" className="hover:text-white">Dashboard</Link>
             <Link href="/incidents" className="hover:text-white">Incidents</Link>
             <Link href="/ssl" className="hover:text-white">SSL</Link>

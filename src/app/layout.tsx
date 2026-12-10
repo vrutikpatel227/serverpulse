@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ServerPulse — Open-Source Uptime Monitoring Platform",
+  title: "ServerPulse — Uptime, Latency & SSL Monitoring Platform",
   description:
-    "Developer-centric, dark-first infrastructure monitoring, latency telemetry, SSL tracking, and instant incident alerting.",
+    "Developer-centric, dark-first infrastructure monitoring, latency telemetry, SSL tracking, and instant incident alerting. Developed by Vrutik Patel.",
 };
 
 export default function RootLayout({
