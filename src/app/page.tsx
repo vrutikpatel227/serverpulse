@@ -35,9 +35,9 @@ const FLOW_STAGES = [
     id: "probe",
     step: "01",
     title: "Async HTTP/HTTPS Probe",
-    subtitle: "Triggered by 5-min external cron (15s–3600s intervals)",
+    subtitle: "Checks every 20 seconds to 5 minutes (5-min cron on Free Tier)",
     icon: Activity,
-    payload: `GET https://api.example.com/health\n→ HTTP 200 OK · RTT 42ms · TLS 1.3`,
+    payload: `GET https://api.example.com/v1/health\n→ HTTP 200 OK · RTT 42ms · TLS 1.3`,
   },
   {
     id: "verify",
@@ -78,8 +78,8 @@ const ZERO_COST_STACK = [
   { layer: "Auth & Managed Postgres", service: "Neon Serverless Postgres + JWT", cost: "$0 / mo", note: "512 MB Free Tier · Email/Password Only" },
   { layer: "Automated 24x7 Scheduler", service: "cron-job.org", cost: "$0 / mo", note: "5-min GET /api/probe/run trigger" },
   { layer: "Email Alerting", service: "Resend API", cost: "$0 / mo", note: "3,000 emails / mo free" },
-  { layer: "Instant Chat Alerts", service: "Telegram Bot API", cost: "$0 / mo", note: "Generous free limits (subject to rate limits)" },
-  { layer: "Team Channel Alerts", service: "Discord Webhooks", cost: "$0 / mo", note: "Generous free limits (subject to rate limits)" },
+  { layer: "Instant Chat Alerts", service: "Telegram Bot API", cost: "$0 / mo", note: "Free, with rate limits" },
+  { layer: "Team Channel Alerts", service: "Discord Webhooks", cost: "$0 / mo", note: "Free, with rate limits" },
 ];
 
 export default function LandingPage() {
@@ -315,7 +315,7 @@ export default function LandingPage() {
             >
               <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 font-mono text-[11px] text-zinc-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Self-Hostable Uptime &amp; Latency Telemetry · $0 Baseline
+                Uptime Monitoring Platform · $0 Baseline
               </div>
 
               <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-5xl leading-[1.08]">
@@ -360,7 +360,7 @@ export default function LandingPage() {
                     serverpulse.dev/dashboard
                   </span>
                   <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-                    Interactive Demo Data
+                    Demo data
                   </span>
                   <div className="hidden sm:flex items-end gap-0.5 h-3" aria-hidden="true">
                     {[0.4, 0.9, 0.6, 1, 0.5, 0.8].map((scale, idx) => (
@@ -667,7 +667,7 @@ export default function LandingPage() {
               <ul className="mt-6 space-y-2.5 text-xs sm:text-sm text-zinc-300">
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                  Asynchronous HTTP &amp; HTTPS probes (15s–3600s intervals; 5-min cron on Free Tier)
+                  Asynchronous HTTP &amp; HTTPS probes (20 seconds to 5 minutes)
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
@@ -693,7 +693,7 @@ export default function LandingPage() {
               <pre className="p-5 font-mono text-xs leading-6 text-zinc-300 overflow-x-auto">
 {`{
   "monitor": "Core API Gateway",
-  "url": "https://api.serverpulse.dev/v1/health",
+  "url": "https://api.example.com/v1/health",
   "status_code": 200,
   "rtt_ms": 42,
   "keyword_assertion": {
@@ -862,7 +862,7 @@ export default function LandingPage() {
               </span>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-zinc-800 bg-[#111114]">
+            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-[#111114]">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-zinc-800 bg-[#09090b] font-mono text-[11px] uppercase text-zinc-500">
@@ -886,6 +886,38 @@ export default function LandingPage() {
                 </tbody>
               </table>
             </div>
+            <p className="mt-3 text-xs text-zinc-500">
+              Free tiers have limits. Hosting on free plans may sleep after inactivity.
+            </p>
+          </div>
+        </section>
+
+        {/* TRUST & FAQ SECTION */}
+        <section id="trust" className="border-t border-zinc-800/80 py-16 bg-[#0b0b0e]">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="rounded-xl border border-zinc-800 bg-[#111114] p-5 space-y-2">
+                <h3 className="text-sm font-semibold text-white">How often do we check?</h3>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Monitors support configurable intervals from 20 seconds to 5 minutes, with a
+                  5-minute automated cron schedule on the Render Free Tier.
+                </p>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-[#111114] p-5 space-y-2">
+                <h3 className="text-sm font-semibold text-white">Where is your data stored?</h3>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  All monitors, probe logs, and encrypted credentials are stored in Neon Serverless
+                  PostgreSQL with bcryptjs password hashing and HTTP-only JWT cookies.
+                </p>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-[#111114] p-5 space-y-2">
+                <h3 className="text-sm font-semibold text-white">What happens if an alert fails?</h3>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Delivery attempts and errors are recorded in Neon&apos;s notification queue so
+                  failed dispatches can be inspected and retried without losing incident context.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
       </main>
@@ -894,9 +926,9 @@ export default function LandingPage() {
       <footer className="border-t border-zinc-800/80 py-10">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-center gap-2 text-xs text-zinc-500">
-            <Activity className="h-3.5 w-3.5" />
+            <Activity className="h-3.5 w-3.5 shrink-0" />
             <span>
-              ServerPulse · Developed by <strong className="text-zinc-300 font-medium">Vrutik Patel</strong> · All rights reserved (Unauthorized copying or redistribution prohibited)
+              ServerPulse · Developed by <strong className="text-zinc-300 font-medium">Vrutik Patel</strong> · All rights reserved
             </span>
           </div>
           <div className="flex flex-wrap gap-5 text-xs text-zinc-400">
@@ -908,12 +940,9 @@ export default function LandingPage() {
             >
               GitHub
             </a>
-            <Link href="/dashboard" className="hover:text-white">Dashboard</Link>
-            <Link href="/incidents" className="hover:text-white">Incidents</Link>
-            <Link href="/ssl" className="hover:text-white">SSL</Link>
-            <Link href="/notifications" className="hover:text-white">Notifications</Link>
-            <Link href="/settings" className="hover:text-white">Settings</Link>
-            <Link href="/login" className="hover:text-white">Login</Link>
+            <a href="#trust" className="hover:text-white">Privacy Policy</a>
+            <a href="#trust" className="hover:text-white">Terms</a>
+            <a href="mailto:rutik2302@gmail.com" className="hover:text-white">Contact</a>
           </div>
         </div>
       </footer>
