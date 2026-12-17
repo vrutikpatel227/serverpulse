@@ -2,16 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
+  AlertTriangle,
   Check,
   Copy,
   Lock,
   Shield,
   ShieldCheck,
   Terminal,
+  Trash2,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import type { AdminUser } from "@/lib/mock-data";
@@ -23,6 +26,31 @@ export default function SettingsPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [tunnelTab, setTunnelTab] = useState<"cloudflare" | "ngrok">("cloudflare");
   const [copied, setCopied] = useState(false);
+
+  // Delete Account modal state
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  async function handleDeleteAccount() {
+    if (confirmText.trim() !== "DELETE") return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const res = await fetch("/api/auth/account", { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeleteError(data.error || "Failed to delete account.");
+        setDeleting(false);
+        return;
+      }
+      window.location.href = "/";
+    } catch {
+      setDeleteError("Network error while deleting account.");
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -216,7 +244,130 @@ export default function SettingsPage() {
             </button>
           </div>
         </section>
+
+        {/* Danger Zone: Permanent Account Deletion */}
+        <section className="rounded-xl border border-red-500/30 bg-red-500/5 p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-sm font-semibold text-red-300">
+                <AlertTriangle className="h-4 w-4 text-red-400" />
+                Danger Zone — Delete Account
+              </div>
+              <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
+                Permanently delete your ServerPulse account and all associated data from Neon
+                PostgreSQL, including all monitors, probe logs, incidents, and saved notification
+                channels. This action cannot be undone.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmText("");
+                setDeleteError("");
+                setDeleteOpen(true);
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/15 px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/25 transition-colors cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Account
+            </button>
+          </div>
+        </section>
       </div>
+
+      {/* Delete Account Confirmation Modal */}
+      <AnimatePresence>
+        {deleteOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !deleting && setDeleteOpen(false)}
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-account-title"
+              className="relative z-10 w-full max-w-md rounded-xl border border-red-500/30 bg-[#111114] p-6 shadow-2xl"
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-red-300">
+                  <AlertTriangle className="h-5 w-5 text-red-400" />
+                  <h2 id="delete-account-title" className="text-base font-semibold text-white">
+                    Confirm Account Deletion
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setDeleteOpen(false)}
+                  aria-label="Close modal"
+                  className="rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  This will permanently delete your account (
+                  <span className="font-mono text-zinc-100">{users[0]?.email || "current user"}</span>
+                  ) and wipe all monitors, probe history, incidents, and notification credentials
+                  from Neon PostgreSQL.
+                </p>
+
+                {deleteError && (
+                  <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                    {deleteError}
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="confirm-delete-input"
+                    className="block text-xs font-medium text-zinc-300 mb-1.5"
+                  >
+                    Type <span className="font-mono text-red-300">DELETE</span> to confirm
+                  </label>
+                  <input
+                    id="confirm-delete-input"
+                    type="text"
+                    value={confirmText}
+                    onChange={(e) => setConfirmText(e.target.value)}
+                    placeholder="DELETE"
+                    className="w-full rounded-lg border border-zinc-800 bg-[#09090b] px-3 py-2 font-mono text-sm text-zinc-100 placeholder-zinc-600 focus:border-red-500/50 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => setDeleteOpen(false)}
+                    className="rounded-lg border border-zinc-800 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-900"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={confirmText.trim() !== "DELETE" || deleting}
+                    onClick={handleDeleteAccount}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {deleting ? "Deleting..." : "Permanently Delete"}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }
