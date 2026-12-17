@@ -153,6 +153,18 @@ export default function SettingsPage() {
                       {u.role}
                     </span>
                     <span className="text-zinc-400">{u.lastLogin}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmText("");
+                        setDeleteError("");
+                        setDeleteOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1 font-sans text-xs font-semibold text-red-200 hover:bg-red-500/25 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Delete Account
+                    </button>
                   </div>
                 </div>
               ))
